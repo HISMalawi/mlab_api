@@ -207,11 +207,26 @@ This is the migration of data that was entered or updated in iblis after you hav
 
 ## Data Initialization for Sites without Previous iBLIS Installation
 
-Run the following command to initialize the database:
+`rails db:create && rails db:migrate` (see above) already brings the database to the
+current schema — a fresh, empty database is bootstrapped from a structure-only
+skeleton (`db/sql/skeleton/schema_skeleton.sql`) instead of replaying every migration,
+so no separate step is needed for that.
+
+Run the following command to seed one admin user and a snapshot of the test catalog:
 
 ```shell
 ./bin/initialize_db.sh development # development can be replace by production or test depending on the enviroment you have set you application
 ```
+
+This creates:
+
+- Username `admin`, password `Admin@123` (change it after first login)
+- Department "Lab Reception" and lab location "Main Lab", both assigned to `admin`
+- The `Superadmin` role, assigned to `admin` with every privilege
+- The test catalog (specimens, drugs, organisms, departments, test types, test
+  indicators and ranges, expected turnaround times, lab test sites and test panels)
+  as of the last time it was synced from NLIMS into the database this was seeded
+  from — see `db/sql/init_db/README.md` for details and how to refresh it.
 ## Updating metadata when a new version of the api is deployed
 ```shell
 ./bin/update_metadata.sh development # development can be replace by production or test depending on the enviroment you have set you application
