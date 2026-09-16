@@ -1,4 +1,15 @@
--- Privileges are app-wide configuration, not per-site data.
+-- Privileges are app-wide configuration, not per-site data. This is the exact set
+-- from mlab_bwaila (ids 1-22); `rails db:seed` (part of the standard install, see
+-- README.md) adds two more ("view_ward_results", "can_manage_site_preferences") as
+-- ids 23-24 on top of this, matching mlab_bwaila exactly.
+--
+-- NB: db/migrate/20250708073004_add_privilege_metadata.rb and
+-- 20250708074823_map_privile_to_role.rb seed two "stock_management" privileges and
+-- map them to Superadmin/Superuser, but since they're squashed (see
+-- db/sql/skeleton/README.md) that never runs on a fresh install. This was
+-- deliberately left out here too: mlab_bwaila itself doesn't have those privileges
+-- either (that migration's data effect never took on it), and nothing in app/
+-- actually checks for them.
 INSERT IGNORE INTO `privileges`
   (`id`, `name`, `display_name`, `retired`, `creator`, `created_date`, `updated_date`)
 VALUES
@@ -23,6 +34,4 @@ VALUES
   (19, 'request_topup', 'Can request top-up', 0, 1, NOW(), NOW()),
   (20, 'manage_qc', 'Can manage Quality Control', 0, 1, NOW(), NOW()),
   (21, 'void_test', 'Can void test', 0, 1, NOW(), NOW()),
-  (22, 'ignore_test', 'Can claim test not done', 0, 1, NOW(), NOW()),
-  (23, 'view_stock_management', 'Can view stock management', 0, 1, NOW(), NOW()),
-  (24, 'manage_stock_management', 'Can manage stock management', 0, 1, NOW(), NOW());
+  (22, 'ignore_test', 'Can claim test not done', 0, 1, NOW(), NOW());

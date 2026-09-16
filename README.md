@@ -227,6 +227,12 @@ This creates:
   indicators and ranges, expected turnaround times, lab test sites and test panels)
   as of the last time it was synced from NLIMS into the database this was seeded
   from — see `db/sql/init_db/README.md` for details and how to refresh it.
+- Rejection reasons, disease surveillance list, encounter types, preference
+  definitions, priorities, and the national facility referral list.
+
+It does not seed anything specific to one site (e.g. facility identity, printers,
+lab instruments, ward layout) — see `db/sql/init_db/README.md` for the full list of
+what was deliberately left out and why.
 ## Updating metadata when a new version of the api is deployed
 ```shell
 ./bin/update_metadata.sh development # development can be replace by production or test depending on the enviroment you have set you application

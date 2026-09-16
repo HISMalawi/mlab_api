@@ -15,6 +15,35 @@ db:migrate`, see `db/sql/skeleton/README.md`) with:
 - `26`: rejection/status reasons (`StatusReason`) offered when voiding or rejecting
   a test or order. Not part of the NLIMS test catalog sync, so it's dumped and
   regenerated separately — see below.
+- `27`–`31`: remaining generic, cross-site reference data found in `mlab_bwaila` —
+  diseases (surveillance), encounter types, preference definitions, priorities,
+  and the national facility referral list. `creator`/`updated_by` are normalized
+  to the seed admin (id 1) since the real staff ids that created them in
+  `mlab_bwaila` don't exist on a fresh install.
+
+### What was deliberately left out of mlab_bwaila's other tables
+
+`mlab_bwaila` has several more tables that looked like candidates but turned out to
+be specific to that one site, not general reference data — seeding them would make
+every fresh install claim to be Bwaila Hospital:
+
+- `globals` — Bwaila Hospital's own name/address/phone/code. Every site must set
+  this for itself.
+- `printers`, `instruments`, `instrument_test_type_mappings` — Bwaila's physical
+  hardware (specific printers/analyzers, including IP addresses).
+- `facility_sections`, `encounter_type_facility_section_mappings` — Bwaila's own
+  ward/section layout (CWC, CW HDU, Theatre, etc.).
+- `attributes`, `test_type_attributes` — custom fields Bwaila added to the "TB
+  Tests" test type for Malawi's National TB Program reporting. This is a
+  judgment call, not a hard site-identity issue like the others — if a future
+  install wants that same TB customization, it's worth revisiting.
+- `app_settings` — mostly environment config (e.g. whether Elasticsearch is
+  available), not lookup data; `rails db:seed` already seeds the two
+  general-purpose entries.
+- `report_caches` — cached report output, not reference data.
+
+Everything else in `mlab_bwaila` (`clients`, `orders`, `tests`, `people` beyond the
+admin, etc.) is patient/transactional data and was never a candidate.
 
 Files are numbered to control load order (`bin/initialize_db.sh` loads them in name
 order), though `FOREIGN_KEY_CHECKS` is also disabled per-file so strict ordering

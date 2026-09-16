@@ -1,0 +1,3 @@
+-- Encounter types used across the app (visit classification).
+-- creator/updated_by normalized to the seed admin (see README.md).
+INSERT IGNORE INTO `encounter_types` (`id`,`name`,`description`,`creator`,`voided`,`voided_by`,`voided_reason`,`voided_date`,`created_date`,`updated_date`,`updated_by`) VALUES (2,'In Patient','In Patient',1,0,NULL,NULL,NULL,'2024-05-02 14:11:17.990971','2025-09-03 08:13:50.216287',1),(13,'Out Patient','Out Patient',1,0,NULL,NULL,NULL,'2024-05-02 14:11:17.993335','2025-09-03 08:13:23.771524',1),(15,'Referral','Referral',1,0,NULL,NULL,NULL,'2024-05-02 14:11:17.995210','2024-05-02 14:11:17.995210',1);
