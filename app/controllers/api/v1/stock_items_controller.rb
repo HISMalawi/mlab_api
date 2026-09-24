@@ -22,7 +22,8 @@ module Api
             stock_item_id: @stock_item.id,
             stock_location_id: params.require(:stock_location_id),
             quantity: 0,
-            minimum_order_level: params.require(:minimum_order_level)
+            minimum_order_level: params.require(:minimum_order_level),
+            maximum_stock_level: params[:maximum_stock_level]
           )
         end
         render json: @stock_item, status: :created
