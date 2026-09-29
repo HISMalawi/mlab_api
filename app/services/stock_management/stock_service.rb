@@ -7,7 +7,8 @@ module StockManagement
     class << self
       def search_stock(item, page: 1, limit: 10)
         data = Stock.joins(:stock_item, :stock_location)
-                    .where('stock_items.name LIKE ? OR stock_locations.name LIKE ?', "%#{item}%", "%#{item}%")
+                    .where('stock_items.product_code LIKE ? OR stock_items.name LIKE ? OR 
+                      stock_locations.name LIKE ?', "%#{item}%", "%#{item}%", "%#{item}%")
                     .select('
                       stocks.*,
                       stock_items.name as stock_item,
