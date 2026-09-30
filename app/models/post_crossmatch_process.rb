@@ -6,6 +6,7 @@ class PostCrossmatchProcess < VoidableRecord
   belongs_to :facility_section
   before_create :set_collection_date
   before_create :set_returned_detail
+  before_create :set_expiry_date
 
   def set_collection_date
     self.collection_date ||= Time.now
@@ -15,5 +16,9 @@ class PostCrossmatchProcess < VoidableRecord
     return unless returned
 
     self.returned_date ||= Time.now
+  end
+
+  def set_expiry_date
+    self.expiry_date ||= (collection_date + 35.days) if collection_date
   end
 end
