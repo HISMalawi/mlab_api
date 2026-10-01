@@ -15,10 +15,19 @@ already had the legacy iBLIS structure in place). Databases that already have ta
 are left untouched.
 
 A few migrations also seed specific rows that later migrations rely on as fixed
-defaults (e.g. `lab_locations` id 1 = "Main Lab", `statuses` id 2 = "pending"). Since
+defaults (e.g. `lab_locations` id 1 = "Main Lab", `statuses` id 2 = "pending",
+`privileges` ids 25-26 = "view_stock_management"/"manage_stock_management"). Since
 squashed migrations never run their `up` method on a fresh install, those rows are
-recreated by `db/sql/init_db/07_lab_locations.sql` and `08_statuses.sql` instead — see
-the comments in those files for which migration each one stands in for.
+recreated by the matching file in `db/sql/init_db/` instead — see the comments in
+those files for which migration each one stands in for.
+
+`squashed_versions.txt` must be kept in sync with `db/migrate/` by version string,
+not by migration content: `20261000173004_add_privilege_metadata.rb` and
+`20261001074823_map_privile_to_role.rb` are the same two data-only migrations that
+used to be dated `20250708073004`/`20250708074823` — when a migration file gets
+renamed/re-timestamped, its old version falls out of `squashed_versions.txt` and
+needs to be swapped for the new one (step 3 below does this correctly either way,
+since it just re-lists whatever's on disk).
 
 ## Regenerating after adding new migrations
 
