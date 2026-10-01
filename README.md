@@ -190,21 +190,6 @@ npm install
 RAILS_ENV=production rails db:create && RAILS_ENV=production rails db:migrate && RAILS_ENV=production rails db:seed #production can be replaced with development depending on your environment
 ```
 
-## Data Migration for Sites with Previous iBLIS Installation
-
-1. Create the iBLIS database as specified in the `iblis_db` block of `database.yml`.
-2. Load the iBLIS dump into this database.
-3. Run the migration scripts to migrate data from the iBLIS database to the `mlab_api` database:
-
-```shell
-bash load_iblis_data.sh
-```
-## Migration of data that remained or was done after first migration for Sites with Previous iBLIS Installation  
-This is the migration of data that was entered or updated in iblis after you have already migrated the data you took earlier. This migration assumes that you have not done any new orders in the new iblis(mlab). This ensures that user continue to use the previous iBLIS system while migrating data.
-```shell
-   RAILS_ENV=production rails r iblis_migration/iblis/remaining_data/update.rb #production can be replaced with development depending on your environment
-```
-
 ## Data Initialization for Sites without Previous iBLIS Installation
 
 `rails db:create && rails db:migrate` (see above) already brings the database to the
