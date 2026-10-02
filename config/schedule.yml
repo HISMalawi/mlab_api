@@ -27,3 +27,9 @@ oerr_sync_job:
   cron: "*/20 * * * *"
   class: "OerrSyncJob"
   queue: default
+
+expired_stock_write_off_job:
+  name:  "Write off expired stock daily at 00:01"
+  cron:  "1 0 * * *"
+  class: "ExpiredStockWriteOffJob"
+  queue: default
