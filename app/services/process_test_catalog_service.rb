@@ -156,7 +156,13 @@ class ProcessTestCatalogService
     # If the test type already has ranges for this indicator, the user may have
     # customised them via the UI — skip the sync to avoid overwriting their work.
     existing_ranges = TestIndicatorRange.where(test_indicator_id:, test_type_id: test_type.id)
+    numeric_test_type_test_indicator = TestTypeTestIndicator.find_by(test_types_id: test_type.id, test_indicators_id: test_indicator_id, test_indicator_type: ['alpha_numeric', 'numeric'])
     # return existing_ranges if existing_ranges.exists?
+    if !existing_ranges.exists? && numeric_test_type_test_indicator.present?
+      test_indicator_ranges.each do |test_indicator_range|
+        create_indicator_range(test_indicator_range, test_indicator_id, test_type)
+      end
+    end
 
     unless test_indicator_ranges.empty?
       existing_ranges.each do |test_indicator_range|
@@ -166,18 +172,22 @@ class ProcessTestCatalogService
     test_indicator_ranges.map do |test_indicator_range|
       next if test_indicator_range[:value].blank? || test_indicator_range[:value].nil?
 
-      TestIndicatorRange.find_or_create_by!(
-        test_indicator_id:,
-        test_type_id: test_type.id,
-        sex: test_indicator_range[:sex] || 'Both',
-        min_age: test_indicator_range[:age_min],
-        max_age: test_indicator_range[:age_max],
-        lower_range: test_indicator_range[:range_lower],
-        upper_range: test_indicator_range[:range_upper],
-        value: test_indicator_range[:value],
-        interpretation: test_indicator_range[:interpretation]
-      )
+      create_indicator_range(test_indicator_range, test_indicator_id, test_type)
     end
+  end
+
+  def create_indicator_range(test_indicator_range, test_indicator_id, test_type)
+    TestIndicatorRange.find_or_create_by!(
+      test_indicator_id:,
+      test_type_id: test_type.id,
+      sex: test_indicator_range[:sex] || 'Both',
+      min_age: test_indicator_range[:age_min],
+      max_age: test_indicator_range[:age_max],
+      lower_range: test_indicator_range[:range_lower],
+      upper_range: test_indicator_range[:range_upper],
+      value: test_indicator_range[:value],
+      interpretation: test_indicator_range[:interpretation]
+    )
   end
 
   def create_or_update_test_indicators(test_type, test_indicators)
