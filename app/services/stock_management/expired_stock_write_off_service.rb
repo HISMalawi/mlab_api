@@ -5,7 +5,9 @@ module StockManagement
 
         class << self 
             def call
-                expired_lots.each do |stock_transaction|
+                stock_transactions = expired_lots
+
+                stock_transactions.each do |stock_transaction|
                     StockManagement::StockMovementService.stock_adjustment(
                         stock_transaction.stock_id,
                         stock_transaction.lot,
@@ -16,6 +18,8 @@ module StockManagement
                         AUTOMATED_NOTES
                     )
                 end
+
+                stock_transactions
             end 
 
             private
