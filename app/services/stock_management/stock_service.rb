@@ -46,13 +46,13 @@ module StockManagement
             )&.remaining_balance
           end
         else
-          Stock.joins(:stock_item)
-               .select(
-                 'stock_items.*',
-                 'stocks.stock_location_id',
-                 'stocks.minimum_order_level',
-                 'stocks.quantity'
-               )
+          StockItem.left_joins(:stocks)
+                   .select(
+                     'stock_items.*',
+                     'stocks.stock_location_id',
+                     'stocks.minimum_order_level',
+                     'stocks.quantity'
+                   )
         end
       end
 
