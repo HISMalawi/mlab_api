@@ -13,9 +13,9 @@ module Api
       end
 
       def add_user
-        membership = restore_or_create(
-          MailingListUserMembership,
-          user_id: User.find(params[:user_id]).id
+        membership = MailingListUserMembership.create!(
+          mailing_list: @mailing_list,
+          user: User.find(params[:user_id])
         )
 
         render json: membership, status: :created
@@ -29,9 +29,9 @@ module Api
       end
 
       def add_role
-        membership = restore_or_create(
-          MailingListRoleMembership,
-          role_id: Role.find(params[:role_id]).id
+        membership = MailingListRoleMembership.create!(
+          mailing_list: @mailing_list,
+          role: Role.find(params[:role_id])
         )
 
         render json: membership, status: :created
@@ -48,21 +48,6 @@ module Api
 
       def set_mailing_list
         @mailing_list = MailingList.find(params[:id])
-      end
-
-      def restore_or_create(model, attributes)
-        membership = model.unscoped.find_or_initialize_by(
-          attributes.merge(mailing_list_id: @mailing_list.id)
-        )
-
-        membership.update!(
-          voided: 0,
-          voided_by: nil,
-          voided_reason: nil,
-          voided_date: nil
-        )
-
-        membership
       end
 
       def user_memberships
