@@ -13,10 +13,10 @@ module Api
       end
 
       def add_user
-        membership = MailingListUserMembership.create!(
-          mailing_list: @mailing_list,
-          user: User.find(params[:user_id])
-        )
+        user = User.find(params[:user_id])
+        membership = @mailing_list.mailing_list_user_memberships.unscoped.find_by(user: user)
+        membership ? membership.update!(voided: 0, voided_by: nil, voided_reason: nil, voided_date: nil) :
+          MailingListUserMembership.create!(mailing_list: @mailing_list, user: user)
 
         render json: membership, status: :created
       end
@@ -29,10 +29,10 @@ module Api
       end
 
       def add_role
-        membership = MailingListRoleMembership.create!(
-          mailing_list: @mailing_list,
-          role: Role.find(params[:role_id])
-        )
+        role = Role.find(params[:role_id])
+        membership = @mailing_list.mailing_list_role_memberships.unscoped.find_by(role: role)
+        membership ? membership.update!(voided: 0, voided_by: nil, voided_reason: nil, voided_date: nil) :
+          MailingListRoleMembership.create!(mailing_list: @mailing_list, role: role)
 
         render json: membership, status: :created
       end
