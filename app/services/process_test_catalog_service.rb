@@ -171,6 +171,7 @@ class ProcessTestCatalogService
     end
     test_indicator_ranges.map do |test_indicator_range|
       next if test_indicator_range[:value].blank? || test_indicator_range[:value].nil?
+      next if TestIndicatorRange.exists?(test_indicator_id:, test_type_id: test_type.id, value: test_indicator_range[:value])
 
       create_indicator_range(test_indicator_range, test_indicator_id, test_type)
     end
