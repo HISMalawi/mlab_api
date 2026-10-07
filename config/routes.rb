@@ -46,6 +46,12 @@ Rails.application.routes.draw do
           delete 'roles/:role_id', to: 'mailing_list_memberships#remove_role'
         end
       end
+      resources :mail_logs, only: [] do
+        member do
+          post :delivery_status
+          post :retry_delivery
+        end
+      end
       resources :encounter_types
       resources :encounter_type_facility_section_mappings do
         collection do
