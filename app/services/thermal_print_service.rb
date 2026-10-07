@@ -55,7 +55,7 @@ module ThermalPrintService
 
       label.draw_text("Accession: #{accession_number}", 20, 140, 0, 2, 1, 1)
 
-      pack_abo_group = get_pack_abo_group(test_ids)
+      pack_abo_group = get_pack_abo_group(order)
       label.draw_text("ABO/Rh: #{pack_abo_group}", 20, 170, 0, 2, 1, 1)
 
       donor_unit = get_donor_unit_number(test_ids)
@@ -81,7 +81,7 @@ module ThermalPrintService
       label = ZebraPrinter::Label.new(dims[:width], dims[:height], 'T')
 
       person = order.encounter.client.person
-      pack_abo_group = get_pack_abo_group(test_ids)
+      pack_abo_group = get_pack_abo_group(order)
 
       label.draw_text("BLOOD TRANSFUSION TAG", 20, 10, 0, 3, 2, 2)
       label.draw_text("Patient: #{person.fullname}", 20, 50, 0, 2, 1, 1)
@@ -323,7 +323,7 @@ module ThermalPrintService
       when 'donor_unit_number', 'donor_unit'
         get_donor_unit_number(test_ids)
       when 'abo_rh_group', 'blood_group', 'abo_group'
-        get_pack_abo_group(test_ids)
+        get_pack_abo_group(order)
       when 'expiry_date', 'expiry'
         get_expiry_date(test_ids)
       when 'technician_id', 'technician'
@@ -341,25 +341,20 @@ module ThermalPrintService
       end
     end
 
-    def get_pack_abo_group(test_ids)
-      order_id = Test.where(id: test_ids).first&.order_id
-      return nil unless order_id
-
-      pack_abo_group_test_ids = Test.where(
-        test_type_id: TestType.where(nlims_code: 'NLIMS_TT_0029_MWI').pluck(:id) ||
-                     TestType.where(name: 'ABO And RhD Blood Grouping').pluck(:id),
-        order_id: order_id
-      ).pluck(:id)
+    def get_pack_abo_group(order)
+      grouping_test_type_ids = TestType.where(nlims_code: 'NLIMS_TT_0029_MWI')
+                                       .or(TestType.where(name: 'ABO And RhD Blood Grouping')).pluck(:id)
+      pack_abo_group_test_ids = Test.where(test_type_id: grouping_test_type_ids, order_id: order.id).pluck(:id)
 
       TestResult.where(
         test_id: pack_abo_group_test_ids,
         test_indicator_id: TestIndicator.where(name: 'Grouping').pluck('id')
-      ).first&.value
+      ).last&.value
     end
 
     def get_donor_unit_number(test_ids)
-      post_crossmatch = PostCrossmatchProcess.where(test_id: test_ids).first
-      post_crossmatch&.pack_number
+      PostCrossmatchProcess.where(test_id: test_ids).where.not(pack_number: [nil, '']).first&.pack_number ||
+        PackNumberLog.where(test_id: test_ids).order(:created_date).last&.pack_number
     end
 
     def get_compatibility_status(test_ids)

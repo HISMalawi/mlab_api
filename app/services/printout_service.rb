@@ -4,8 +4,8 @@ module PrintoutService
     def print_thermal_report(person, order, test_ids, format = '80mm', is_cross_match = false)
       layout_type = format # '80mm' or '110mm'
       target_type = is_cross_match ? 'Cross-match' : nil
-      print_layout = PrintLayout.default_for_layout_type("thermal_#{layout_type}")
-      print_layout ||= PrintLayout.for_test_type(target_type).where(layout_type: "thermal_#{layout_type}").first if target_type
+      print_layout = PrintLayout.for_test_type(target_type).where(layout_type: "thermal_#{layout_type}").first if target_type
+      print_layout ||= PrintLayout.default_for_layout_type("thermal_#{layout_type}")
 
       # Always use detailed patient report for non-crossmatch thermal printing
       if is_cross_match
@@ -22,8 +22,8 @@ module PrintoutService
 
     def print_blood_transfusion_label(order, test_ids, format = '80mm')
       person = order.encounter.client.person
-      print_layout = PrintLayout.default_for_layout_type("thermal_#{format}")
-      print_layout ||= PrintLayout.for_test_type('Blood Transfusion').where(layout_type: "thermal_#{format}").first
+      print_layout = PrintLayout.for_test_type('Blood Transfusion').where(layout_type: "thermal_#{format}").first
+      print_layout ||= PrintLayout.default_for_layout_type("thermal_#{format}")
       ThermalPrintService.generate_blood_transfusion_label(order, test_ids, format, print_layout: print_layout)
     end
 

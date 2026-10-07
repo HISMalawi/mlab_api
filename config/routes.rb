@@ -75,6 +75,7 @@ Rails.application.routes.draw do
       post '/printout/patient_report' => 'printout#print_patient_report'
       post '/printout/thermal_report' => 'printout#print_thermal_report'
       get '/printout/thermal_preview' => 'printout#preview_thermal_report'
+      get '/printout/thermal_escpos' => 'printout#escpos_thermal_report'
       post '/printout/general_report' => 'printout#print_general_report'
       post '/printout/stock_order/:id' => 'printout#print_stock_order'
       resources :test_types do
