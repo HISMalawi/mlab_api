@@ -10,7 +10,9 @@ class ExpiredStockWriteOffJob
     return if expired_stock_transactions.empty?
 
     ExpiredStockWriteOffNlimsNotificationJob.perform_async(
-      expired_stock_transactions.map(&:attributes)
+      expired_stock_transactions.map do |transaction|
+        transaction.attributes.as_json.merge('stock_item_name' => transaction.stock.stock_item.name)
+      end
     )
   ensure
     User.current = nil
