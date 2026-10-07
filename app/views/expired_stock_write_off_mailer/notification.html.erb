@@ -8,6 +8,7 @@
   <thead>
     <tr>
       <th>Stock ID</th>
+      <th>Stock Item</th>
       <th>Lot</th>
       <th>Batch</th>
       <th>Expiry Date</th>
@@ -18,6 +19,7 @@
     <% @stock_transactions.each do |transaction| %>
       <tr>
         <td><%= transaction.stock_id %></td>
+        <td><%= transaction.stock.stock_item.name %></td>
         <td><%= transaction.lot %></td>
         <td><%= transaction.batch %></td>
         <td><%= transaction.expiry_date.to_date %></td>
