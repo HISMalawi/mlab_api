@@ -19,7 +19,7 @@ class MailingList < VoidableRecord
     User
       .where(id: direct_user_ids)
       .or(User.where(id: role_user_ids))
-      .where(is_active: true, voided: [nil, 0])
+      .where(is_active: false, voided: [nil, 0])
       .where.not(email: [nil, ""])
       .distinct
       .pluck(:email)
