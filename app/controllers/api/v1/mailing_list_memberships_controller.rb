@@ -14,32 +14,26 @@ module Api
 
       def add_user
         user = User.find(params[:user_id])
-        membership = @mailing_list.mailing_list_user_memberships.unscoped.find_by(user: user)
-        membership ? membership.update!(voided: 0, voided_by: nil, voided_reason: nil, voided_date: nil) :
-          MailingListUserMembership.create!(mailing_list: @mailing_list, user: user)
+        membership = add_membership(MailingListUserMembership, :user, user)
 
         render json: membership, status: :created
       end
 
       def remove_user
-        membership = @mailing_list.mailing_list_user_memberships.find_by!(user_id: params[:user_id])
-        membership.destroy(by: User.current.id)
+        remove_membership(MailingListUserMembership, :user_id, params[:user_id])
 
         render json: { message: MessageService::RECORD_DELETED }
       end
 
       def add_role
         role = Role.find(params[:role_id])
-        membership = @mailing_list.mailing_list_role_memberships.unscoped.find_by(role: role)
-        membership ? membership.update!(voided: 0, voided_by: nil, voided_reason: nil, voided_date: nil) :
-          MailingListRoleMembership.create!(mailing_list: @mailing_list, role: role)
+        membership = add_membership(MailingListRoleMembership, :role, role)
 
         render json: membership, status: :created
       end
 
       def remove_role
-        membership = @mailing_list.mailing_list_role_memberships.find_by!(role_id: params[:role_id])
-        membership.destroy(by: User.current.id)
+        remove_membership(MailingListRoleMembership, :role_id, params[:role_id])
 
         render json: { message: MessageService::RECORD_DELETED }
       end
@@ -48,6 +42,32 @@ module Api
 
       def set_mailing_list
         @mailing_list = MailingList.find(params[:id])
+      end
+
+      def add_membership(membership_class, member_type, member)
+        member_key = "#{member_type}_id".to_sym
+        lookup = { mailing_list_id: @mailing_list.id, member_key => member.id }
+        membership = membership_class.unscoped.find_by(lookup)
+
+        if membership
+          membership.update!(voided: 0, voided_by: nil, voided_reason: nil, voided_date: nil)
+        else
+          membership = membership_class.create!(mailing_list: @mailing_list, member_type => member)
+        end
+
+        membership
+      rescue ActiveRecord::RecordNotUnique
+        membership = membership_class.unscoped.find_by!(lookup)
+        membership.update!(voided: 0, voided_by: nil, voided_reason: nil, voided_date: nil)
+        membership
+      end
+
+      def remove_membership(membership_class, member_key, member_id)
+        membership = membership_class.unscoped.find_by!(
+          mailing_list_id: @mailing_list.id,
+          member_key => member_id
+        )
+        membership.destroy(by: User.current.id) unless membership.voided == 1
       end
 
       def user_memberships
