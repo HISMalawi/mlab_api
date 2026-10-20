@@ -126,6 +126,15 @@ module UserManagement
         user.save!
       end
 
+      def change_email(user, email)
+        raise ActiveRecord::RecordNotUnique, 'Email already exists' if email?(email)
+
+        raise ActionController::ParameterMissing, 'for email' if email.blank?
+
+        user.email = email
+        user.save!
+      end 
+
       def find_user(id, list: false)
         user = user(id)
         return nil if user.nil?
@@ -142,6 +151,14 @@ module UserManagement
         true
       end
 
+      def email?(email)
+        user = User.find_by_email(email)
+        return false if user.nil?
+
+        true
+      end
+
+
       # rubocop:disable Metrics/AbcSize
       # rubocop:disable Metrics/MethodLength
       def serialize(user, roles, departments, list)
@@ -149,6 +166,7 @@ module UserManagement
           {
             id: user.id,
             username: user.username,
+            email: user.email,
             first_name: user.first_name,
             middle_name: user.middle_name,
             last_name: user.last_name,
@@ -211,6 +229,7 @@ module UserManagement
             .select('
                    users.id,
                    username,
+                   email,
                    first_name,
                    middle_name,
                    last_name,
