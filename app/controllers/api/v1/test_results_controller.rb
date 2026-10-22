@@ -42,6 +42,7 @@ module Api
             next if value.blank?
 
             value = value&.gsub('$', '')&.strip if value.present?
+            save_value_as_option(test_id, test_indicator_id, value) if save_as_option?(indicator_obj[:save_as_option])
             TestResult.create!(test_id:, test_indicator_id:, value:,
                                result_date: Time.now, machine_name:)
           end
@@ -62,7 +63,26 @@ module Api
       private
 
       def test_result_params
-        params.permit(:test_id, :remarks, test_indicators: %i[indicator value machine_name])
+        params.permit(:test_id, :remarks, test_indicators: %i[indicator value machine_name save_as_option])
+      end
+
+      def save_as_option?(flag)
+        ActiveModel::Type::Boolean.new.cast(flag) == true
+      end
+
+      # Stores a manually entered ("Other") result as a selectable option of a
+      # dropdown measure for the test's test type, so it is offered next time.
+      def save_value_as_option(test_id, test_indicator_id, value)
+        return if value.blank?
+
+        test_type_id = Test.find(test_id).test_type_id
+        mapping = TestTypeTestIndicator.find_by(test_types_id: test_type_id, test_indicators_id: test_indicator_id)
+        return unless %w[auto_complete alpha_numeric].include?(mapping&.test_indicator_type)
+
+        existing = TestIndicatorRange.where(test_indicator_id:, test_type_id:, retired: 0)
+        return if existing.exists?(['LOWER(value) = ?', value.downcase])
+
+        TestIndicatorRange.create!(test_indicator_id:, test_type_id:, value:, interpretation: value, sex: 'Both')
       end
 
       def void_previous_x_matches(test_indicator_id, value)
