@@ -18,7 +18,7 @@ module Reports
 
       def generate_report
         data = Report.where(year:, name: 'moh_microbiology').first&.data
-        return data if data.present?
+        return data if data.present? && report_complete?(data)
 
         report_data = number_of_afb_examined + new_tb_cases_examined + positive_new_tb_cases_examined + total_tb_lam +
                       total_pos_tb_lam + rif_resistance_detected + mtb_not_detected + mtb_detected + rif_resistance_not_detected +

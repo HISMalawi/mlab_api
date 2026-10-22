@@ -18,7 +18,7 @@ module Reports
 
       def generate_report
         data = Report.where(year:, name: 'moh_serology').first&.data
-        return data if data.present?
+        return data if data.present? && report_complete?(data)
 
         report_data = syphilis_screening_patients + syphilis_positive_tests + syphilis_screening_antenatal_mothers +
                       syphilis_positive_tests_antenatal_mothers + hep_bs_ag_test_done_patients +
