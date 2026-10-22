@@ -9,6 +9,16 @@ module Reports
       attr_reader :report, :report_indicator
       attr_accessor :year
 
+      # MySQL REGEXP (case-insensitive) matching the ways a positive Schistosoma haematobium result is recorded:
+      #   - the full name or a misspelling of it (schistosoma, schitosoma, ...)
+      #   - haematobium spellings (haematobium, hematobium, heamatobium, haemtobium, ...)
+      #   - miracidia
+      #   - the abbreviation "SH" / "S.H" / "SHA" standing alone, e.g. "SH OVA SEEN", "+ S.H"
+      # It deliberately avoids backslashes (they get unescaped by both Ruby and MySQL) and does not match
+      # negatives ("no ova/parasites seen"), other parasites (Trichomonas) or bare grades ("+", "2+").
+      SCHISTOSOMA_HAEMATOBIUM_PATTERN =
+        '(sch[a-z]*som|h[ae]+m[a]?tob|miracid|(^|[^a-z])s[. ]*h[a]?([^a-z]|$))'
+
       def initialize
         super
         @report = {}
@@ -746,7 +756,7 @@ module Reports
             AND t.voided = 0
             AND tr.value NOT IN ('', '0')
             AND tr.value IS NOT NULL
-            AND tr.value LIKE '%schistosom%'
+            AND tr.value REGEXP '#{SCHISTOSOMA_HAEMATOBIUM_PATTERN}'
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
