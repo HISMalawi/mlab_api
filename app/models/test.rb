@@ -14,7 +14,7 @@ class Test < VoidableRecord
 
   before_create :set_order_uuid
   after_create :create_default_status
-  after_create :update_elastic_search_index
+  after_commit :update_elastic_search_index, on: :create
 
   def as_json(options = {})
     if options[:client_report]
@@ -156,7 +156,7 @@ class Test < VoidableRecord
   end
 
   def update_elastic_search_index
-    UpdateElasticsearchIndexJob.perform_async
+    UpdateElasticsearchIndexJob.perform_async(id)
   rescue StandardError => e
     puts "Error updating elasticsearch #{e.message}"
   end
