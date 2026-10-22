@@ -320,8 +320,7 @@ module Tests
     def test_indicators(test_id, test_type_id, sex, dob)
       json_response = []
       test_type = TestType.find(test_type_id)
-      fbc_format = Tests::FormatService.fbc_format
-      fbc_tests = ['fbc', 'full blood count']
+      ordered_format = Tests::FormatService.format_for(test_type.name)
       records = TestIndicator.find_by_sql("
                   SELECT
                     ti.id, ti.name, ttim.test_indicator_type, ti.nlims_code, ti.preferred_name,
@@ -334,13 +333,13 @@ module Tests
                     AND ti.retired = 0 AND tr.voided = 0 AND tr.test_id = #{test_id}
                   WHERE ttim.test_types_id = #{test_type_id}")
       records.each do |record|
-        if fbc_tests.include?(test_type.name.strip.downcase)
-          fbc_format[record['name'].upcase] = test_indicator_seriliazer(record, sex, dob)
+        if ordered_format
+          ordered_format[record['name'].upcase] = test_indicator_seriliazer(record, sex, dob)
         else
           json_response << test_indicator_seriliazer(record, sex, dob)
         end
       end
-      json_response = Tests::FormatService.to_array(fbc_format) if fbc_tests.include?(test_type.name.strip.downcase)
+      json_response = Tests::FormatService.to_array(ordered_format) if ordered_format
       json_response
     end
 
