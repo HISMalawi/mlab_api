@@ -28,32 +28,43 @@ class Person < VoidableRecord
 
   # Ids of the people whose name has a close spelling of every one of the words. Same tolerance as the
   # Elasticsearch search: the first letter has to be right, then one mistake in a word of 3 to 5 letters and two
-  # mistakes in a longer one. The first letter narrows the people down in the database, the spelling is then
-  # compared on those.
+  # mistakes in a longer one. The spellings close to each word are looked for among the distinct names that
+  # start with the same letter (a small scan of the name indexes), the people are then found by those names.
   def self.close_name_ids(words)
     return [] if words.empty?
 
-    words = words.map(&:downcase)
-    candidates = words.inject(all) do |people, word|
-      prefix = "#{sanitize_sql_like(word[0])}%"
-      people.where('people.first_name LIKE :prefix OR people.middle_name LIKE :prefix OR people.last_name LIKE :prefix',
-                   prefix:)
+    spellings = words.map { |word| close_spellings(word.downcase) }
+    return [] if spellings.any?(&:empty?)
+
+    spellings.inject(all) do |people, names|
+      people.where('people.first_name IN (:names) OR people.middle_name IN (:names) OR people.last_name IN (:names)',
+                   names:)
+    end.ids
+  end
+
+  # The distinct first, middle and last names that are a close spelling of the word.
+  def self.close_spellings(word)
+    length = word.length
+    names = %w[first_name middle_name last_name].flat_map do |column|
+      unscoped.where("#{column} LIKE ?", "#{sanitize_sql_like(word[0])}%")
+              .where("CHAR_LENGTH(#{column}) BETWEEN ? AND ?", length - allowed_mistakes(word), length + allowed_mistakes(word))
+              .distinct.pluck(column)
     end
-    candidates.pluck(:id, :first_name, :middle_name, :last_name).filter_map do |id, *names|
-      name_words = names.compact.flat_map { |name| name.downcase.split(/[^[:alnum:]'’]+/) }
-      id if words.all? { |word| name_words.any? { |name_word| close_spelling?(word, name_word) } }
-    end
+    names.map(&:downcase).uniq.select { |name| close_spelling?(word, name) }
   end
 
   def self.close_spelling?(word, name)
     return false unless word[0] == name[0]
 
-    allowed_mistakes = case word.length
-                       when 0..2 then 0
-                       when 3..5 then 1
-                       else 2
-                       end
-    DidYouMean::Levenshtein.distance(word, name) <= allowed_mistakes
+    DidYouMean::Levenshtein.distance(word, name) <= allowed_mistakes(word)
+  end
+
+  def self.allowed_mistakes(word)
+    case word.length
+    when 0..2 then 0
+    when 3..5 then 1
+    else 2
+    end
   end
 
   def self.search(search_term)
