@@ -6,15 +6,7 @@ module StockManagement
   module StockService
     class << self
       def search_stock(item, page: 1, limit: 10)
-        data = Stock.joins(:stock_item, :stock_location)
-                    .where('stock_items.product_code LIKE ? OR stock_items.name LIKE ? OR 
-                      stock_locations.name LIKE ?', "%#{item}%", "%#{item}%", "%#{item}%")
-                    .select('
-                      stocks.*,
-                      stock_items.name as stock_item,
-                      stock_locations.name as stock_location
-                    ')
-        records = PaginationService.paginate(data, page:, limit:)
+        records = PaginationService.paginate(stock_list(search: item), page:, limit:)
         { data: records, meta: PaginationService.pagination_metadata(records) }
       end
 
@@ -74,13 +66,76 @@ module StockManagement
         stock_item_json
       end
 
-      def stock_list
-        Stock.joins(:stock_item, :stock_location)
-             .select('
-                stocks.*,
-                stock_items.name as stock_item,
-                stock_locations.name as stock_location
-              ')
+      def stock_list(search: nil, expired: false, sort_by: nil, sort_order: nil)
+        relation = Stock.joins(:stock_item, :stock_location)
+                        .select('stocks.*, stock_items.name as stock_item, stock_locations.name as stock_location')
+
+        if search.present?
+          term = "%#{search}%"
+          relation = relation.where('stock_items.name LIKE ? OR stock_locations.name LIKE ?', term, term)
+        end
+
+        now_utc = Time.now.utc
+        quoted_now = ActiveRecord::Base.connection.quote(now_utc)
+        relation = relation.select(<<~SQL.squish)
+          (
+            SELECT MIN(lot_transactions.expiry_date)
+            FROM stock_transactions lot_transactions
+            WHERE lot_transactions.stock_id = stocks.id
+              AND lot_transactions.voided = 0
+              AND lot_transactions.remaining_balance > 0
+              AND lot_transactions.expiry_date IS NOT NULL
+          ) AS expiry_date,
+          (
+            SELECT lot_transactions.lot
+            FROM stock_transactions lot_transactions
+            WHERE lot_transactions.stock_id = stocks.id
+              AND lot_transactions.voided = 0
+              AND lot_transactions.remaining_balance > 0
+              AND lot_transactions.expiry_date IS NOT NULL
+            ORDER BY lot_transactions.expiry_date ASC, lot_transactions.id ASC
+            LIMIT 1
+          ) AS lot_number,
+          EXISTS (
+            SELECT 1 FROM stock_transactions expired_transactions
+            WHERE expired_transactions.stock_id = stocks.id
+              AND expired_transactions.voided = 0
+              AND expired_transactions.remaining_balance > 0
+              AND expired_transactions.expiry_date IS NOT NULL
+              AND expired_transactions.expiry_date < #{quoted_now}
+          ) AS expired_products
+        SQL
+
+        if expired
+          relation = relation.where(<<~SQL.squish, now_utc)
+            EXISTS (
+              SELECT 1 FROM stock_transactions expired_transactions
+              WHERE expired_transactions.stock_id = stocks.id
+                AND expired_transactions.voided = 0
+                AND expired_transactions.remaining_balance > 0
+                AND expired_transactions.expiry_date IS NOT NULL
+                AND expired_transactions.expiry_date < ?
+            )
+          SQL
+        end
+
+        sort_columns = {
+          'expiration_date' => 'expiry_date',
+          'expiry_date' => 'expiry_date',
+          'lot_id' => 'lot_number',
+          'lot_number' => 'lot_number',
+          'product_name' => 'stock_items.name',
+          'stock_item.name' => 'stock_items.name',
+          'name' => 'stock_items.name'
+        }
+        if (sort_column = sort_columns[sort_by.to_s])
+          direction = sort_order.to_s.downcase == 'desc' ? :desc : :asc
+          relation = relation.order(sort_column => direction, 'stocks.id' => :asc)
+        else
+          relation = relation.order('stocks.id' => :asc)
+        end
+
+        relation
       end
 
       def voucher_number_already_used?(voucher_number)
