@@ -18,7 +18,7 @@ module Reports
 
       def generate_report
         data = Report.where(year:, name: 'tb-report').first&.data
-        return data if data.present?
+        return data if data.present? && report_complete?(data)
 
         report_data = total_suspected_tb_samples + total_tb_tests_done + total_tb_micro_tests_done + total_1_plus + total_2_plus + total_3_plus +
                       total_follow_ups_2_3_months + total_negative_2_3_months + total_positive_2_3_months +

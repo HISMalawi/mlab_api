@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require 'bantu_soundex'
-
 # Module for managing tests related activities such as search, client report based on the test
 module Tests
   # Class for managing tests related activities
@@ -28,11 +26,7 @@ module Tests
     # rubocop:enable Metrics/MethodLength
 
     def find_tests
-      tests = if @query.present? || @facility_sections.present?
-                @use_elasticsearch ? use_elasticsearch_search : use_native_search
-              else
-                Test.all
-              end
+      tests = @query.present? || @facility_sections.present? ? search_tests : Test.all
       tests = filter_by_date(tests, @start_date, @end_date) if @start_date.present?
       tests = filter_by_lab_location(tests, @lab_location)
       if @department_id.present? && not_reception?(@department_id)
@@ -227,17 +221,69 @@ module Tests
 
     private
 
-    def use_elasticsearch_search
-      es = ElasticSearchService.new
-      if es.ping && !archive_department?(@department_id)
-        Test.where(id: es.search(@query, @facility_sections))
-      else
-        use_native_search
-      end
+    # The search only looks at the patient name, the facility section and the accession number. It narrows the
+    # tests down first, the other filters (dates, status, lab location, department) are applied afterwards.
+    def search_tests
+      tests = @query.present? ? query_tests : Test.all
+      return tests if @facility_sections.blank?
+
+      tests.where(order_id: orders_in_facility_sections(FacilitySection.where(name: @facility_sections).select(:id)))
     end
 
+    def query_tests
+      tests_by_identifier || (@use_elasticsearch ? use_elasticsearch_search : use_native_search)
+    end
+
+    # An accession or tracking number identifies an order, so it is looked up in the database in both search modes.
+    def tests_by_identifier
+      return unless Tests::SearchQuery.identifier?(@query)
+
+      query = Tests::SearchQuery.normalize(@query)
+      accession_numbers = [query, "#{GlobalService.current_location&.code}#{query}"]
+      order_ids = Order.where(accession_number: accession_numbers).ids | Order.where(tracking_number: query).ids
+      Test.where(order_id: order_ids) if order_ids.any?
+    end
+
+    # Falls back to the database when Elasticsearch is unavailable, fails or does not know the patient (for
+    # example because the index is behind), so a patient that exists is never reported as not found.
+    def use_elasticsearch_search
+      ids = archive_department?(@department_id) ? [] : elasticsearch_test_ids
+      ids.empty? ? use_native_search : Test.where(id: ids)
+    end
+
+    def elasticsearch_test_ids
+      es = ElasticSearchService.new
+      es.ping ? es.search(@query, @facility_sections) : []
+    rescue StandardError => e
+      Rails.logger.error("Elasticsearch search failed, using native search: #{e.message}")
+      []
+    end
+
+    # Same matching rules as the Elasticsearch search: with high accuracy the words typed have to match the
+    # patient name exactly and similar sounding names are only considered when there is no exact match.
     def use_native_search
-      Test.where(id: search_string_test_ids)
+      tests = Test.where(order_id: orders_of_people(matching_person_ids))
+      facility_section_ids = FacilitySection.where(name: Tests::SearchQuery.normalize(@query)).ids
+      return tests if facility_section_ids.empty?
+
+      tests.or(Test.where(order_id: orders_in_facility_sections(facility_section_ids)))
+    end
+
+    def matching_person_ids
+      tokens = Tests::SearchQuery.name_tokens(@query)
+      person_ids = Person.matching_exact_names(tokens).ids
+      return person_ids | Person.matching_similar_names(tokens).ids unless Tests::SearchQuery.high_accuracy?
+
+      orders_of_people(person_ids).exists? ? person_ids : Person.close_name_ids(tokens)
+    end
+
+    def orders_of_people(person_ids)
+      client_ids = Client.where(person_id: person_ids).select(:id)
+      Order.where(encounter_id: Encounter.where(client_id: client_ids).select(:id))
+    end
+
+    def orders_in_facility_sections(facility_section_ids)
+      Order.where(encounter_id: Encounter.where(facility_section_id: facility_section_ids).select(:id))
     end
 
     def not_reception?(department_id)
@@ -272,47 +318,6 @@ module Tests
         LabLocation.find_by(id: lab_location_id)&.name == 'Wards'
     end
 
-    # rubocop:disable Metrics/MethodLength
-    def search_string_test_ids
-      return Test.where("tests.voided= 0 #{facility_section_condition}").pluck(:id) unless @query.present?
-
-      acc_number = GlobalService.current_location.code << @query
-      Test.find_by_sql(
-        "SELECT tests.id FROM tests WHERE (tests.order_id IN (
-          SELECT o.id FROM orders o
-            WHERE o.accession_number = '#{@query}'
-              OR o.accession_number = '#{acc_number}'
-              OR o.tracking_number = '#{@query}'
-          )
-          OR tests.order_id IN (#{client_query(@query)})
-          OR tests.test_type_id IN (SELECT DISTINCT tt.id FROM test_types tt WHERE tt.name LIKE '%#{@query}%'))
-          #{facility_section_condition}
-        ORDER BY tests.id DESC LIMIT 1000"
-      ).pluck(:id)
-    end
-    # rubocop:enable Metrics/MethodLength
-
-    def facility_section_condition
-      return '' unless @facility_sections.present?
-
-      f_section_ids = FacilitySection.where(name: @facility_sections)&.ids
-      f_section_join = "(#{f_section_ids.join(', ')})"
-      " AND tests.order_id IN (SELECT eeo.id FROM orders eeo INNER JOIN encounters e ON e.id = eeo.encounter_id
-        AND e.voided = 0 AND e.facility_section_id IN #{f_section_join})"
-    end
-
-    def client_query(query)
-      name = query.split(' ')
-      first_name = name.first.soundex
-      last_name = name.last.soundex
-      "SELECT oo.id FROM orders oo WHERE oo.encounter_id IN (SELECT DISTINCT e.id FROM encounters e WHERE
-        e.client_id IN ((SELECT DISTINCT c.id FROM clients c WHERE c.person_id IN (SELECT DISTINCT p.id FROM people p
-          WHERE (p.first_name_soundex = '#{first_name}' AND p.last_name_soundex = '#{last_name}')
-          OR (p.first_name_soundex = '#{last_name}' AND p.last_name_soundex = '#{first_name}') OR (
-          CONCAT(p.first_name_soundex, p.last_name_soundex) = '#{first_name}'
-        )))))"
-    end
-
     def machine_oriented?(test_type_id)
       !InstrumentTestTypeMapping.where(test_type_id:).empty?
     end
@@ -320,8 +325,7 @@ module Tests
     def test_indicators(test_id, test_type_id, sex, dob)
       json_response = []
       test_type = TestType.find(test_type_id)
-      fbc_format = Tests::FormatService.fbc_format
-      fbc_tests = ['fbc', 'full blood count']
+      ordered_format = Tests::FormatService.format_for(test_type.name)
       records = TestIndicator.find_by_sql("
                   SELECT
                     ti.id, ti.name, ttim.test_indicator_type, ti.nlims_code, ti.preferred_name,
@@ -334,13 +338,13 @@ module Tests
                     AND ti.retired = 0 AND tr.voided = 0 AND tr.test_id = #{test_id}
                   WHERE ttim.test_types_id = #{test_type_id}")
       records.each do |record|
-        if fbc_tests.include?(test_type.name.strip.downcase)
-          fbc_format[record['name'].upcase] = test_indicator_seriliazer(record, sex, dob)
+        if ordered_format
+          ordered_format[record['name'].upcase] = test_indicator_seriliazer(record, sex, dob)
         else
           json_response << test_indicator_seriliazer(record, sex, dob)
         end
       end
-      json_response = Tests::FormatService.to_array(fbc_format) if fbc_tests.include?(test_type.name.strip.downcase)
+      json_response = Tests::FormatService.to_array(ordered_format) if ordered_format
       json_response
     end
 

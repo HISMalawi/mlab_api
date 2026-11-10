@@ -19,7 +19,7 @@ module Reports
       # rubocop:disable Metrics/AbcSize
       def generate_report
         data = Report.where(year:, name: 'moh_haematology').first&.data
-        return data if data.present?
+        return data if data.present? && report_complete?(data)
 
         report_data = full_blood_count + haemoglobin_only + hemacue_only + patient_with_hb_less_equal_6 +
                       patient_with_hb_greater_6 + patient_with_hb_less_equal_6_transfused +

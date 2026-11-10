@@ -18,7 +18,7 @@ module Reports
 
       def generate_report
         data = Report.where(year:, name: 'moh_biochemistry').first&.data
-        return data if data.present?
+        return data if data.present? && report_complete?(data)
 
         report_data = glucose + liver_fuction_test + biochem_tests
         data = update_report_counts(report_data)
