@@ -12,7 +12,7 @@ class User < VoidableRecord
   has_many :user_preferences, dependent: :destroy, class_name: 'UserPreference', foreign_key: 'creator'
 
   validates :username, uniqueness: true, presence: true
-  validates :email, uniqueness: true
+  validates :email, uniqueness: true, allow_nil: true
   after_create :set_default_preferences
 
   def active?

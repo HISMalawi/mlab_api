@@ -85,7 +85,7 @@ module UserManagement
       end
 
       def update_sign_in_info(user)
-        user.update(
+        user.update!(
           sign_in_count: user.sign_in_count.to_i + 1,
           last_sign_in_at: user.current_sign_in_at,
           current_sign_in_at: Time.now,
