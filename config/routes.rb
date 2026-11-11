@@ -252,6 +252,7 @@ Rails.application.routes.draw do
       resources :stock_reports do
         collection do
           get '/stock_movement' => 'stock_reports#stock_movement_report'
+          get '/lot_reconciliation' => 'stock_reports#lot_reconciliation_report'
         end
       end
       get '/check_for_new_test_catalog_version' => 'sync_test_catalog#check_new_test_catalog_version'

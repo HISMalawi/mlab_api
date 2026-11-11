@@ -6,6 +6,15 @@ module Reports
     class BaseReport
       protected
 
+      # A saved report generated before an indicator was added to the report lacks that indicator, which breaks
+      # the report page. Reports are only reused when they contain every current month and indicator; otherwise
+      # they are stale and get regenerated.
+      def report_complete?(data)
+        @report.keys.all? do |month|
+          data[month].is_a?(Hash) && @report_indicator.all? { |indicator| data[month].key?(indicator) }
+        end
+      end
+
       def update_report_counts_optimized(counts, department)
         # Collect all drilldown data to create in batch
         drilldown_records = []

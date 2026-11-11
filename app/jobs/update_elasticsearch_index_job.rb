@@ -4,9 +4,9 @@
 class UpdateElasticsearchIndexJob
   include Sidekiq::Job
 
-  def perform
+  # With test ids only those tests are indexed, otherwise everything created since the last indexed test is.
+  def perform(*test_ids)
     es = ElasticSearchService.new
-    es.update_index
+    test_ids.flatten.present? ? es.index_tests_by_id(test_ids.flatten) : es.update_index
   end
 end
-UpdateElasticsearchIndexJob.perform_async
