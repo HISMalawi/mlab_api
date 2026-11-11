@@ -30,11 +30,13 @@ module Api
 
       def update
         user_service.update_user(@user, user_params)
-        unless @user.username == user_params[:user][:username]
-          User.transaction do 
+        User.transaction do
+          unless @user.username == user_params[:user][:username]
             user_service.change_username(@user, user_params[:user][:username])
+          end
+          unless @user.email == user_params[:user][:email]
             user_service.change_email(@user, user_params[:user][:email])
-          end 
+          end
         end
         unless user_params[:user][:password].blank?
           roles = UserRoleMapping.joins(:role).where("user_role_mappings.user_id=#{User.current.id}").pluck('roles.name')
