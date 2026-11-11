@@ -90,6 +90,13 @@ module StockManagement
 
       # Continue working on this method
       def stock_adjustment(stock_id, lot, batch, expiry_date, quantity_to_adjusted, reason, notes)
+
+        if quantity_to_adjusted.to_i.positive? &&
+          expiry_date.present? &&
+          expiry_date.to_date <= Time.zone.today
+          raise ArgumentError, 'Cannot add stock to an expired lot'
+        end
+
         stock_transaction = StockManagement::StockService.last_stock_transaction(
           stock_id, lot, batch, expiry_date
         )

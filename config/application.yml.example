@@ -10,6 +10,8 @@ nlims_service:
   username: username
   password: password
   enable_real_time_sync: true
+  callback_base_url: https://<this-facility-host>/api/v1
+  callback_token: configure-the-token-registered-for-this-facility-in-nlims
 
 default:
   accession_number_length: true 
