@@ -42,7 +42,9 @@ module EscposPrintService
                        { donor_unit_number: donor_unit_number(tests) || 'N/A',
                          abo_rh_group: abo_rh_group(order) || 'N/A' }
                      end),
-        tests: tests.map { |test| { name: test.test_type&.name, results: test_results(test) } },
+        tests: tests.map do |test|
+          { name: test.test_type&.name, results: test_results(test), remarks: test_remarks(test) }
+        end,
         technician: technician ? "#{technician.person&.fullname} (#{technician.username})" : 'N/A'
       }
     end
@@ -80,6 +82,15 @@ module EscposPrintService
         test[:results].each do |result|
           out << field("  #{result[:name]}", [result[:value], result[:unit]].compact_blank.join(' '), width)
         end
+      end
+      out << divider(width)
+
+      out << BOLD_ON << line('Test Remarks', width) << BOLD_OFF
+      remarked_tests = slip[:tests].select { |test| test[:remarks].any? }
+      out << line('No remarks available for these tests.', width) if remarked_tests.empty?
+      remarked_tests.each do |test|
+        out << line(test[:name], width)
+        test[:remarks].each { |remark| out << line("  #{remark}", width) }
       end
       out << divider(width)
 
@@ -122,6 +133,34 @@ module EscposPrintService
                                               test_indicators_id: result.test_indicator_id)&.unit
         }
       end
+    end
+
+    REASON_LABELS = {
+      'rejected' => 'Rejected Reason:',
+      'test-rejected' => 'Rejected Reason:',
+      'voided' => 'Voided Reason:',
+      'not-done' => 'Not Done Reason:'
+    }.freeze
+
+    # Same content as the "Test Remarks" section of the A4 patient report:
+    # the result remark plus the rejected/voided/not-done reason, if any
+    def test_remarks(test)
+      remarks = []
+      remark = Remark.where(tests_id: test.id).first&.value
+      remarks << plain_text(remark) if remark.present?
+
+      reason = TestStatus.joins(:status).includes(:status_reason).where(test_id: test.id).order(:id)
+                         .find { |trail| REASON_LABELS.key?(trail.status.name.to_s.downcase) }
+      if reason
+        remarks << "#{REASON_LABELS[reason.status.name.to_s.downcase]} #{reason.status_reason&.description}".strip
+      end
+      remarks.compact_blank
+    end
+
+    # Remarks are entered in a rich text editor; slips only carry plain text
+    def plain_text(html)
+      text = html.to_s.gsub(%r{<br\s*/?>|</p>|</div>|</li>}i, "\n")
+      CGI.unescapeHTML(Rails::Html::FullSanitizer.new.sanitize(text)).split("\n").map(&:strip).compact_blank.join(' / ')
     end
 
     def field(label, value, width)
