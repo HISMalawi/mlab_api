@@ -9,8 +9,7 @@ RSpec.describe Api::V1::PrintoutController, type: :controller do
   let(:printer) { create(:printer, name: 'Test Thermal 80mm', printer_type: 'thermal_80mm', ip_address: '192.168.1.100', port: 9100) }
 
   before do
-    allow(controller).to receive(:authenticate_user!).and_return(true)
-    allow(controller).to receive(:current_user).and_return(user)
+    allow(controller).to receive(:authorize_request).and_return(true)
     allow(User).to receive(:current).and_return(user)
   end
 
@@ -100,6 +99,41 @@ RSpec.describe Api::V1::PrintoutController, type: :controller do
       expect(response).to have_http_status(:ok)
       expect(response.content_type).to eq('text/plain; charset=utf-8')
       expect(response.body).to eq('EPL_LABEL_DATA')
+    end
+  end
+
+  describe 'GET #thermal_slip' do
+    let(:slip_order) { instance_double(Order) }
+
+    it 'requires an order id' do
+      get :thermal_slip
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(JSON.parse(response.body)['error']).to eq('Order ID is required')
+    end
+
+    it 'returns the slip content as JSON for device printing' do
+      allow(Order).to receive(:find).with('42').and_return(slip_order)
+      allow(EscposPrintService).to receive(:slip_data)
+        .with(slip_order, %w[7 8], is_cross_match: true)
+        .and_return({ title: 'CROSSMATCH RESULT', crossmatch: { donor_unit_number: 'DU-1' } })
+
+      get :thermal_slip, params: { order_id: 42, test_ids: '["7","8"]', is_cross_match: 'true' }
+
+      expect(response).to have_http_status(:ok)
+      json = JSON.parse(response.body)
+      expect(json['title']).to eq('CROSSMATCH RESULT')
+      expect(json.dig('crossmatch', 'donor_unit_number')).to eq('DU-1')
+    end
+
+    it 'treats is_cross_match=false as a normal lab result' do
+      allow(Order).to receive(:find).with('42').and_return(slip_order)
+      allow(EscposPrintService).to receive(:slip_data)
+        .with(slip_order, [], is_cross_match: false).and_return({ title: 'LABORATORY RESULT' })
+
+      get :thermal_slip, params: { order_id: 42, is_cross_match: 'false' }
+
+      expect(JSON.parse(response.body)['title']).to eq('LABORATORY RESULT')
     end
   end
 end

@@ -103,7 +103,6 @@ FactoryBot.define do
     sequence(:email) { |n| "user#{n}@example.com" }
     password { 'password123' }
     person
-    role { create(:role) }
   end
 
   factory :role do

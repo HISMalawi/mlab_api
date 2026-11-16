@@ -197,6 +197,21 @@ class Api::V1::PrintoutController < ApplicationController
     render json: { data: Base64.strict_encode64(slip) }
   end
 
+  # Slip content as JSON, rendered by the client as an 80mm page and sent to the
+  # device's print service (e.g. the built-in printer of an Android POS terminal)
+  def thermal_slip
+    order_id = params[:order_id]
+    is_cross_match = params[:is_cross_match].present? && params[:is_cross_match].to_s != 'false'
+
+    if order_id.blank?
+      render json: { error: 'Order ID is required' }, status: :unprocessable_entity
+      return
+    end
+
+    order = Order.find(order_id)
+    render json: EscposPrintService.slip_data(order, normalized_test_ids, is_cross_match:)
+  end
+
   def print_stock_order
     printer_name = params[:printer_name]
     stock_order_id = params[:id]
