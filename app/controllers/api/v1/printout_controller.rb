@@ -27,6 +27,8 @@ class Api::V1::PrintoutController < ApplicationController
     order = Order.find(params[:order_id])
     person = order.encounter.client.person
     label  = PrintoutService.print_zebra_report(person, order, params[:tests], is_cross_match)
+    # The label was generated for the user to print, so the order's results count as printed
+    PrintoutService.track_order_prints([order.id]) if label.present?
     send_data label, type: 'application/label;charset=utf-8',
                      stream: false,
                      filename: "#{person.id}-#{SecureRandom.hex(12)}.lbl",

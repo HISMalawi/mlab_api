@@ -227,6 +227,7 @@ Rails.application.routes.draw do
           get '/aggregate/culture/ast' => 'aggregate_report#ast'
           get '/aggregate/department' => 'aggregate_report#department_report'
           get '/aggregate/tb_tests' => 'aggregate_report#tb_tests'
+          get '/aggregate/printed_results' => 'aggregate_report#printed_results'
         end
       end
       resources :stock_units

@@ -147,6 +147,18 @@ module Api
         render json: data
       end
 
+      # Printed (collected) vs not printed (not collected) results per ward or lab department
+      def printed_results
+        from, to, group_by = params.require(%i[from to])
+                                   .push(params[:group_by].presence || 'ward')
+        data = find_cached_report(params[:report_id])
+        data = nil unless data.is_a?(Hash) && data['from'] == from && data['to'] == to && data['group_by'] == group_by
+        data ||= cache_report(
+          Reports::Aggregate::PrintedResults.new.generate_report(from:, to:, group_by:, lab_location_id:)
+        )
+        render json: data
+      end
+
       private
 
       def department_report_service
