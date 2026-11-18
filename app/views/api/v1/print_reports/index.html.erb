@@ -34,6 +34,9 @@
                 >
                   {{ facility.name}}
                 </span>
+                <span v-if="testLabLocations" class="flex items-center not-italic font-medium">
+                  {{ testLabLocations }}
+                </span>
                 <span class="flex items-center not-italic text-gray-600">
                   {{ facility.address }}
                 </span>
@@ -185,7 +188,7 @@
                 :key="test.id"
               >
                 <tr>
-                  <td class="border px-5 py-1 text-left">
+                  <td class="border px-5 py-1 text-left font-bold">
                     {{ use_full_name ? test.test_type_name : test.test_type_preferred_name || test.test_type_name }}
                   </td>
                   <td class="p-0 border-b" style="padding: 0 !important">
@@ -426,6 +429,16 @@ const app = createApp({
       showPendingTests: false,
       loading: false
     };
+  },
+  computed: {
+    // Lab location(s) the report's tests were registered at, shown under the facility name
+    testLabLocations() {
+      const orders = Array.isArray(this.reportData) ? this.reportData : [];
+      const names = orders.flatMap((order) =>
+        (order.tests || []).map((test) => test.lab_location && test.lab_location.name).filter(Boolean)
+      );
+      return [...new Set(names)].join(", ");
+    }
   },
   methods: {
     getOrderStatusInitiatorName(data) {
