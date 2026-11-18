@@ -6,6 +6,8 @@ module Reports
   module Moh
     # Serology reports
     class Serology < BaseReport
+      REPORT_NAME = 'moh_serology'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
 
@@ -16,10 +18,8 @@ module Reports
         initialize_report_counts
       end
 
-      def generate_report
-        data = Report.where(year:, name: report_name('moh_serology')).first&.data
-        return data if data.present? && report_complete?(data)
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = syphilis_screening_patients + syphilis_positive_tests + syphilis_screening_antenatal_mothers +
                       syphilis_positive_tests_antenatal_mothers + hep_bs_ag_test_done_patients +
                       hep_bs_ag_positive_tests + hep_cc_ag_test_done_patients + hep_cc_ag_positive_tests +
@@ -28,7 +28,6 @@ module Reports
                       sars_covid_19_rapid_antigen_tests + sars_covid_19_positive + serum_crag + serum_crag_positive +
                       total_tb_lam + total_pos_tb_lam
         data = update_report_counts(report_data)
-        Report.find_or_create_by(name: report_name('moh_serology'), year:).update(data:)
         data
       end
 

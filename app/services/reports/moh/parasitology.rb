@@ -6,6 +6,8 @@ module Reports
   module Moh
     # parasitology reports
     class Parasitology < BaseReport
+      REPORT_NAME = 'moh_parasitology'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
 
@@ -31,10 +33,8 @@ module Reports
         initialize_report_counts
       end
 
-      def generate_report
-        data = Report.where(year:, name: report_name('moh_parasitology')).first&.data
-        return data if data.present? && report_complete?(data)
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = total_malaria_microscopy_tests + total_malaria_microscopy_positive +
                       malaria_microscopy_less_5yrs + positive_malaria_slides_less_5yrs +
                       malaria_microscopy_greater_5yrs + malaria_microscopy_unknown_age +
@@ -45,7 +45,6 @@ module Reports
                       trichomonas_vaginalis_tests + other_urine_parasites + urine_chemistries_count + semen_analysis_tests + blood_parasites_count +
                       blood_parasites_seen + stool_microscopy_tests + stool_microscopy_parasites_seen
         data = update_report_counts(report_data)
-        Report.find_or_create_by(name: report_name('moh_parasitology'), year:).update(data:)
         data
       end
 

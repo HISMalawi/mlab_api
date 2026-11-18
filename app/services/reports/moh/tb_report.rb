@@ -6,6 +6,8 @@ module Reports
   module Moh
     # TB MOH reports
     class TbReport < BaseReport
+      REPORT_NAME = 'tb-report'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
 
@@ -16,10 +18,8 @@ module Reports
         initialize_report_counts
       end
 
-      def generate_report
-        data = Report.where(year:, name: report_name('tb-report')).first&.data
-        return data if data.present? && report_complete?(data)
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = total_suspected_tb_samples + total_tb_tests_done + total_tb_micro_tests_done + total_1_plus + total_2_plus + total_3_plus +
                       total_follow_ups_2_3_months + total_negative_2_3_months + total_positive_2_3_months +
                       total_follow_ups_5_months + total_negative_5_months + total_positive_5_months +
@@ -42,7 +42,6 @@ module Reports
                       genexpert_stool_total_negative + genexpert_stool_total_positive
         data = update_report_counts(report_data)
         data = calculate_pickup_rate(data)
-        Report.find_or_create_by(name: report_name('tb-report'), year:).update(data:)
         data
       end
 

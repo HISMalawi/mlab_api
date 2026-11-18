@@ -6,6 +6,8 @@ module Reports
   module Moh
     # Haematology report class
     class Haematology < BaseReport
+      REPORT_NAME = 'moh_haematology'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
 
@@ -17,16 +19,13 @@ module Reports
       end
 
       # rubocop:disable Metrics/AbcSize
-      def generate_report
-        data = Report.where(year:, name: report_name('moh_haematology')).first&.data
-        return data if data.present? && report_complete?(data)
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = full_blood_count + haemoglobin_only + hemacue_only + patient_with_hb_less_equal_6 +
                       patient_with_hb_greater_6 + patient_with_hb_less_equal_6_transfused +
                       patient_with_hb_greater_6_transfused + manual_wbc_differential + wbc_manual + esr +
                       sickling_test + ret_count + inr + aptt + pt + cd4_abs_count + cd4_percent + blood_film_morph
         data = update_report_counts(report_data)
-        Report.find_or_create_by(name: report_name('moh_haematology'), year:).update(data:)
         data
       end
       # rubocop:enable Metrics/AbcSize

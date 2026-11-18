@@ -6,6 +6,8 @@ module Reports
   module Moh
     # Biochemistry reports
     class Biochemistry < BaseReport
+      REPORT_NAME = 'moh_biochemistry'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
 
@@ -16,13 +18,10 @@ module Reports
         initialize_report_counts
       end
 
-      def generate_report
-        data = Report.where(year:, name: report_name('moh_biochemistry')).first&.data
-        return data if data.present? && report_complete?(data)
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = glucose + liver_fuction_test + biochem_tests
         data = update_report_counts(report_data)
-        Report.find_or_create_by(name: report_name('moh_biochemistry'), year:).update(data:)
         data
       end
 

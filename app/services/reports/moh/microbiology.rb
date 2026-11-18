@@ -6,6 +6,8 @@ module Reports
   module Moh
     # Microbiology reports
     class Microbiology < BaseReport
+      REPORT_NAME = 'moh_microbiology'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
 
@@ -16,10 +18,8 @@ module Reports
         initialize_report_counts
       end
 
-      def generate_report
-        data = Report.where(year:, name: report_name('moh_microbiology')).first&.data
-        return data if data.present? && report_complete?(data)
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = number_of_afb_examined + new_tb_cases_examined + positive_new_tb_cases_examined + total_tb_lam +
                       total_pos_tb_lam + rif_resistance_detected + mtb_not_detected + mtb_detected + rif_resistance_not_detected +
                       rif_resistance_indeterminate + no_results + invalid + covid_tests_performed +
@@ -39,7 +39,6 @@ module Reports
                       total_cultures_with_growth_of_yeast_cells + total_ast_done + csf_ast_organisms + tb_tests_done
         data = update_report_counts(report_data)
         data = calculate_ast_percentages(data)
-        Report.find_or_create_by(name: report_name('moh_microbiology'), year:).update(data:)
         data
       end
 

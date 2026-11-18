@@ -6,6 +6,8 @@ module Reports
   module Moh
     # bloodbank reports
     class BloodBank < BaseReport
+      REPORT_NAME = 'moh_blood_bank'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
 
@@ -17,15 +19,12 @@ module Reports
       end
 
       # rubocop:disable Metrics/AbcSize
-      def generate_report
-        data = Report.where(year:, name: report_name('moh_blood_bank')).first&.data
-        return data if data.present? && report_complete?(data)
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = blood_grouping_on_patient + x_match + x_match_maternity + x_match_paeds +
                       x_match_other + patient_with_hb_greater_6_transfused + patient_with_hb_less_equal_6_transfused +
                       product_results
         data = update_report_counts(report_data)
-        Report.find_or_create_by(name: report_name('moh_blood_bank'), year:).update(data:)
         data
       end
       # rubocop:enable Metrics/AbcSize
