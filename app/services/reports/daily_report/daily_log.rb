@@ -57,81 +57,87 @@ module Reports
           ActiveRecord::Base.connection.execute("SET SESSION group_concat_max_len = #{RESULTS_MAX_LEN}")
           Report.find_by_sql("
             SELECT
-                t.id AS test_id,
-                ANY_VALUE(t.created_date) AS test_created_date,
-                ANY_VALUE(c.id) AS patient_no,
-                ANY_VALUE((
+                x.*,
+                (
                   SELECT tr1.result_date
                   FROM test_type_indicator_mappings ttim1
                       JOIN test_indicators ti1 ON ti1.id = ttim1.test_indicators_id
-                      LEFT JOIN test_results tr1 ON tr1.test_id = t.id
+                      LEFT JOIN test_results tr1 ON tr1.test_id = x.test_id
                         AND tr1.test_indicator_id = ti1.id AND tr1.voided = 0
-                  WHERE ttim1.test_types_id = t.test_type_id
+                  WHERE ttim1.test_types_id = x.test_type_id
                   ORDER BY ttim1.id, tr1.id
                   LIMIT 1
-                )) AS result_date,
-                ANY_VALUE(e.id) AS visit_no,
-                ANY_VALUE(CONCAT(p.first_name, ' ', p.last_name)) AS patient_name,
-                ANY_VALUE(p.date_of_birth) AS dob,
-                ANY_VALUE(fs.name) AS ward,
-                ANY_VALUE(o.accession_number) AS accession_number,
-                ANY_VALUE(s.name) AS specimen,
-                ANY_VALUE(tt.name) AS test_type,
-                ANY_VALUE(d.name) AS department,
-                CONCAT('[', GROUP_CONCAT(JSON_ARRAY(ti.name, tr.value) ORDER BY ttim.id, tr.id SEPARATOR ','), ']')
-                  AS results_json,
-                ANY_VALUE((
+                ) AS result_date,
+                (
                   SELECT ts.created_date FROM test_statuses ts
-                  WHERE ts.test_id = t.id #{test_status_condition}
+                  WHERE ts.test_id = x.test_id #{test_status_condition}
                   ORDER BY ts.id
                   LIMIT 1
-                )) AS test_status_created_date,
-                ANY_VALUE(os.created_date) AS order_status_created_date,
-                ANY_VALUE(t.status_id) AS test_status_id,
-                ANY_VALUE(o.status_id) AS order_status_id,
-                ANY_VALUE(os.person_talked_to) AS status_person_talked_to,
-                ANY_VALUE(sr.description) AS status_rejection_reason,
-                ANY_VALUE(p.sex) AS gender
-            FROM
-                tests t
-                    JOIN
-                orders o ON o.id = t.order_id
-                    JOIN
-                encounters e ON e.id = o.encounter_id
-                    JOIN
-                facility_sections fs ON fs.id = e.facility_section_id
-                    JOIN
-                clients c ON c.id = e.client_id
-                    JOIN
-                people p ON p.id = c.person_id
-                    JOIN
-                specimen s ON s.id = t.specimen_id
-                    JOIN
-                test_types tt ON tt.id = t.test_type_id
-                    JOIN
-                test_type_indicator_mappings ttim ON ttim.test_types_id = tt.id
-                    JOIN
-                test_indicators ti ON ti.id = ttim.test_indicators_id
-                    JOIN
-                departments d ON d.id = tt.department_id
-                    LEFT JOIN
-                order_statuses os ON os.id = (
-                  SELECT MIN(os1.id) FROM order_statuses os1 WHERE os1.order_id = o.id
-                )
-                    LEFT JOIN
-                status_reasons sr ON os.status_reason_id = sr.id
-                    LEFT JOIN
-                test_results tr ON tr.test_id = t.id
-                    AND tr.test_indicator_id = ti.id AND tr.voided = 0
+                ) AS test_status_created_date,
+                os.created_date AS order_status_created_date,
+                os.person_talked_to AS status_person_talked_to,
+                sr.description AS status_rejection_reason
+            FROM (
+                SELECT
+                    t.id AS test_id,
+                    ANY_VALUE(t.test_type_id) AS test_type_id,
+                    ANY_VALUE(o.id) AS order_id,
+                    ANY_VALUE(t.created_date) AS test_created_date,
+                    ANY_VALUE(c.id) AS patient_no,
+                    ANY_VALUE(e.id) AS visit_no,
+                    ANY_VALUE(CONCAT(p.first_name, ' ', p.last_name)) AS patient_name,
+                    ANY_VALUE(p.date_of_birth) AS dob,
+                    ANY_VALUE(fs.name) AS ward,
+                    ANY_VALUE(o.accession_number) AS accession_number,
+                    ANY_VALUE(s.name) AS specimen,
+                    ANY_VALUE(tt.name) AS test_type,
+                    ANY_VALUE(d.name) AS department,
+                    CONCAT('[', GROUP_CONCAT(JSON_ARRAY(ti.name, tr.value) ORDER BY ttim.id, tr.id SEPARATOR ','), ']')
+                      AS results_json,
+                    ANY_VALUE(t.status_id) AS test_status_id,
+                    ANY_VALUE(o.status_id) AS order_status_id,
+                    ANY_VALUE(p.sex) AS gender
+                FROM
+                    tests t
+                        JOIN
+                    orders o ON o.id = t.order_id
+                        JOIN
+                    encounters e ON e.id = o.encounter_id
+                        JOIN
+                    facility_sections fs ON fs.id = e.facility_section_id
+                        JOIN
+                    clients c ON c.id = e.client_id
+                        JOIN
+                    people p ON p.id = c.person_id
+                        JOIN
+                    specimen s ON s.id = t.specimen_id
+                        JOIN
+                    test_types tt ON tt.id = t.test_type_id
+                        JOIN
+                    test_type_indicator_mappings ttim ON ttim.test_types_id = tt.id
+                        JOIN
+                    test_indicators ti ON ti.id = ttim.test_indicators_id
+                        JOIN
+                    departments d ON d.id = tt.department_id
+                        LEFT JOIN
+                    test_results tr ON tr.test_id = t.id
+                        AND tr.test_indicator_id = ti.id AND tr.voided = 0
                 WHERE t.created_date BETWEEN '#{from.to_date.beginning_of_day}' AND '#{to.to_date.end_of_day}'
-                AND EXISTS (SELECT 1 FROM test_statuses ts WHERE ts.test_id = t.id #{test_status_condition})
-                #{depart_condition}
-                #{test_type_condition}
-                #{age_condition}
-                #{facility_condition}
-                #{Reports::LabLocationFilter.condition(lab_location_id)}
-            GROUP BY t.id
-            ORDER BY t.id
+                    AND EXISTS (SELECT 1 FROM test_statuses ts WHERE ts.test_id = t.id #{test_status_condition})
+                    #{depart_condition}
+                    #{test_type_condition}
+                    #{age_condition}
+                    #{facility_condition}
+                    #{Reports::LabLocationFilter.condition(lab_location_id)}
+                GROUP BY t.id
+            ) x
+                LEFT JOIN
+            order_statuses os ON os.id = (
+              SELECT MIN(os1.id) FROM order_statuses os1 WHERE os1.order_id = x.order_id
+            )
+                LEFT JOIN
+            status_reasons sr ON os.status_reason_id = sr.id
+            ORDER BY x.test_id
           ")
         end
         # rubocop:enable Metrics/MethodLength
