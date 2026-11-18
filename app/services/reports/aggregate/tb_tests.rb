@@ -1,7 +1,7 @@
 module Reports
   module Aggregate
     class TbTests
-      def generate_report(from: nil, to: nil)
+      def generate_report(from: nil, to: nil, lab_location_id: nil)
         query = <<-SQL
         SELECT
             ti.name AS test_indicator_name,
@@ -24,6 +24,7 @@ module Reports
             DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'
                 AND tt.id IN #{GlobalService.fetch_ids(TestType, 'TB Tests', 'NLIMS_TT_0010_MWI')}
                 AND tr.value NOT IN ('' , '0', 'N/A')
+                #{Reports::LabLocationFilter.condition(lab_location_id)}
         GROUP BY MONTHNAME(t.created_date) , result , test_indicator_name
         SQL
         ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')

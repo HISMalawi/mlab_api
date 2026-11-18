@@ -1,15 +1,16 @@
 module Reports
   module Aggregate
     class Infection
-      def generate_report(from: Date.today.to_s, to: Date.today.to_s, department: nil)
+      def generate_report(from: Date.today.to_s, to: Date.today.to_s, department: nil, lab_location_id: nil)
         department = Department.find_by_name(department)
-        data = process_data(serliarize_data(get_data(from, to, department&.id)), department&.name)
-        summary = get_summary(from:, to:, department:)
+        data = process_data(serliarize_data(get_data(from, to, department&.id, lab_location_id)), department&.name)
+        summary = get_summary(from:, to:, department:, lab_location_id:)
         { data:, summary: }
       end
 
-      def get_summary(from: Date.today.to_s, to: Date.today.to_s, department: nil)
+      def get_summary(from: Date.today.to_s, to: Date.today.to_s, department: nil, lab_location_id: nil)
         department_condition = department.present? ? " AND tt.department_id = #{department&.id}" : ''
+        department_condition += Reports::LabLocationFilter.condition(lab_location_id)
         query = <<-SQL
           SELECT tt.name, COUNT(DISTINCT t.id) AS count, GROUP_CONCAT(DISTINCT t.id) AS associated_ids
           FROM tests AS t
@@ -27,9 +28,10 @@ module Reports
 
       private
 
-      def get_data(from, to, department)
+      def get_data(from, to, department, lab_location_id = nil)
         condition = " DATE(t.created_date) BETWEEN '#{from.to_date.beginning_of_day}' and '#{to.to_date.end_of_day}'"
         condition <<= " AND tt.department_id = '#{department}'" unless department.nil?
+        condition <<= Reports::LabLocationFilter.condition(lab_location_id)
         ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
         Report.find_by_sql(
           "SELECT DISTINCT

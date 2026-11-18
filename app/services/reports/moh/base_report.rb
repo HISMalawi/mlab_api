@@ -4,7 +4,21 @@ module Reports
   module Moh
     # Base class for MOH reports with shared functionality
     class BaseReport
+      # nil means every lab location
+      attr_accessor :lab_location_id
+
       protected
+
+      # Restricts a query to the tests (under the given alias) of the selected lab location
+      def location_condition(table_alias = 't')
+        Reports::LabLocationFilter.condition(lab_location_id, table_alias)
+      end
+
+      # Saved reports are kept per lab location so that a location's figures never overwrite the facility totals
+      def report_name(name)
+        location_id = Reports::LabLocationFilter.normalize(lab_location_id)
+        location_id.nil? ? name : "#{name}_location_#{location_id}"
+      end
 
       # A saved report generated before an indicator was added to the report lacks that indicator, which breaks
       # the report page. Reports are only reused when they contain every current month and indicator; otherwise

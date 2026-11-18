@@ -22,7 +22,8 @@ module Api
         records = Reports::DailyReport::DailyLog
                   .generate_report(report_type, {
                                      from:, to:, test_status:, department:, test_type: test_type&.id,
-                                     min_age:, max_age: UtilsService.dob(max_age), wards:
+                                     min_age:, max_age: UtilsService.dob(max_age), wards:,
+                                     lab_location_id: params[:lab_location_id]
                                    })
         render json: records
       end
@@ -33,7 +34,8 @@ module Api
           search: params[:search],
           from: params[:from],
           to: params[:to],
-          limit: params[:limit]
+          limit: params[:limit],
+          lab_location_id: params[:lab_location_id]
         )
         render json: records
       end

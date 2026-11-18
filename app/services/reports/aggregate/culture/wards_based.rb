@@ -2,11 +2,11 @@ module Reports
   module Aggregate
     module Culture
       class WardsBased
-        def generate_report(month: nil, year: nil)
-          { data: process_data(query_records(month:, year:)) }
+        def generate_report(month: nil, year: nil, lab_location_id: nil)
+          { data: process_data(query_records(month:, year:, lab_location_id:)) }
         end
 
-        def query_records(month: nil, year: nil)
+        def query_records(month: nil, year: nil, lab_location_id: nil)
           department = Department.find_by(name: 'Microbiology').id
           ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
           Report.find_by_sql("
@@ -39,7 +39,7 @@ module Reports
                 WHERE tt.id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
                   AND t.status_id IN (4,5)
                   AND tr.value NOT IN ('0', '')
-                  AND YEAR(t.created_date) =  #{year} AND month(t.created_date) = #{month}
+                  AND YEAR(t.created_date) =  #{year} AND month(t.created_date) = #{month}#{Reports::LabLocationFilter.condition(lab_location_id)}
                   GROUP BY  ward, encounter
             ")
         end

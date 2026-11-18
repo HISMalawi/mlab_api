@@ -18,14 +18,14 @@ module Reports
 
       # rubocop:disable Metrics/AbcSize
       def generate_report
-        data = Report.where(year:, name: 'moh_blood_bank').first&.data
+        data = Report.where(year:, name: report_name('moh_blood_bank')).first&.data
         return data if data.present? && report_complete?(data)
 
         report_data = blood_grouping_on_patient + x_match + x_match_maternity + x_match_paeds +
                       x_match_other + patient_with_hb_greater_6_transfused + patient_with_hb_less_equal_6_transfused +
                       product_results
         data = update_report_counts(report_data)
-        Report.find_or_create_by(name: 'moh_blood_bank', year:).update(data:)
+        Report.find_or_create_by(name: report_name('moh_blood_bank'), year:).update(data:)
         data
       end
       # rubocop:enable Metrics/AbcSize
@@ -78,7 +78,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['ABO Blood Grouping', 'ABO And RhD Blood Grouping'], ['NLIMS_TT_0029_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND ts.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -98,7 +98,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND ts.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -123,7 +123,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND ts.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -148,7 +148,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND ts.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -173,7 +173,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND ts.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -222,7 +222,7 @@ module Reports
                           AND tr.value <= 6
                           AND tr.value <> ''
                           AND tr.value IS NOT NULL)
-                  AND ot.voided = 0
+                  AND ot.voided = 0#{location_condition('ot')}
                   AND ot.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
                   AND oti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Pack ABO Group'], %w[NLIMS_TI_0127_MWI])}
                   AND ot.status_id IN (4 , 5)
@@ -275,7 +275,7 @@ module Reports
                           AND tr.value > 6
                           AND tr.value <> ''
                           AND tr.value IS NOT NULL)
-                  AND ot.voided = 0
+                  AND ot.voided = 0#{location_condition('ot')}
                   AND ot.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
                   AND oti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Pack ABO Group'], %w[NLIMS_TI_0127_MWI])}
                   AND ot.status_id IN (4 , 5)
@@ -314,7 +314,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Product Type'], %w[NLIMS_TI_0128_MWI])}
               AND YEAR(t.created_date) =  #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date), indicator

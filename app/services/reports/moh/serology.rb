@@ -17,7 +17,7 @@ module Reports
       end
 
       def generate_report
-        data = Report.where(year:, name: 'moh_serology').first&.data
+        data = Report.where(year:, name: report_name('moh_serology')).first&.data
         return data if data.present? && report_complete?(data)
 
         report_data = syphilis_screening_patients + syphilis_positive_tests + syphilis_screening_antenatal_mothers +
@@ -28,7 +28,7 @@ module Reports
                       sars_covid_19_rapid_antigen_tests + sars_covid_19_positive + serum_crag + serum_crag_positive +
                       total_tb_lam + total_pos_tb_lam
         data = update_report_counts(report_data)
-        Report.find_or_create_by(name: 'moh_serology', year:).update(data:)
+        Report.find_or_create_by(name: report_name('moh_serology'), year:).update(data:)
         data
       end
 
@@ -86,7 +86,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Syphilis Test'], ['NLIMS_TT_0019_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -117,7 +117,7 @@ module Reports
                   )}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value <> ''
                   AND tr.value = 'REACTIVE'
                   AND tr.value IS NOT NULL
@@ -143,7 +143,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Syphilis Test'], ['NLIMS_TT_0019_MWI'])}
                 AND YEAR(t.created_date) = #{year}
                 AND t.status_id IN (4 , 5)
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -179,7 +179,7 @@ module Reports
                 )}
                 AND YEAR(t.created_date) = #{year}
                 AND t.status_id IN (4 , 5)
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
                 AND tr.value <> ''
                 AND tr.value = 'REACTIVE'
                 AND tr.value IS NOT NULL
@@ -200,7 +200,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Hepatitis B', 'Hepatitis B Test'], %w[NLIMS_TT_0020_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -227,7 +227,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Hepatitis B'], ['NLIMS_TI_0115_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value = 'Positive'
               AND tr.value IS NOT NULL
@@ -248,7 +248,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Hepatitis C', 'Hepatitis C Test'], %w[NLIMS_TT_0021_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -275,7 +275,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Hepatitis C'], ['NLIMS_TI_0116_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value = 'Positive'
               AND tr.value IS NOT NULL
@@ -296,7 +296,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Pregnancy Test'], ['NLIMS_TT_0044_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -323,7 +323,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Pregnancy Test'], ['NLIMS_TT_0044_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value = 'Positive'
               AND tr.value IS NOT NULL
@@ -344,7 +344,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['HIV', 'HIV Nucleic Acid Test', 'Rapid HIV Test'], %w[NLIMS_TT_0116_MWI NLIMS_TT_0306_MWI])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -370,7 +370,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['HIV', 'HIV Nucleic Acid Test', 'Rapid HIV Test'], %w[NLIMS_TT_0116_MWI NLIMS_TT_0306_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value IN ('Positive', 'Reactive')
               AND tr.value IS NOT NULL
@@ -391,7 +391,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Prostate Ag Test', 'Prostate-Specific Antigen'], ['NLIMS_TT_0087_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -417,7 +417,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Prostate Ag Test', 'Prostate-Specific Antigen'], ['NLIMS_TT_0087_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value > 4
               AND tr.value IS NOT NULL
@@ -438,7 +438,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['SARS COV-2 Rapid Antigen'], ['NLIMS_TT_0102_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -464,7 +464,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['SARS COV-2 Rapid Antigen'], ['NLIMS_TT_0102_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value = 'Positive'
               AND tr.value IS NOT NULL
@@ -494,7 +494,7 @@ module Reports
             AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['Blood', 'Venous Whole Blood', 'Serum'], %w[NLIMS_SP_0020_MWI NLIMS_SP_0003_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
             GROUP BY MONTHNAME(t.created_date)
@@ -523,7 +523,7 @@ module Reports
             AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['Blood', 'Venous Whole Blood', 'Serum'], %w[NLIMS_SP_0020_MWI NLIMS_SP_0003_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value = 'Positive'
               AND tr.value NOT IN ('', '0')
@@ -555,7 +555,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB LAM', 'Tuberculosis Lipoarabinomannan'], ['NLIMS_TT_0121_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -583,7 +583,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB LAM', 'Tuberculosis Lipoarabinomannan'], ['NLIMS_TT_0121_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value = 'Positive'

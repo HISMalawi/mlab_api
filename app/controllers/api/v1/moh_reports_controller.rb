@@ -14,66 +14,76 @@ module Api
       end
 
       def haematology
-        data = Reports::ReportCacheService.find(@report_id)
-        data ||= Reports::ReportCacheService.create(
-          Reports::MohService.generate_haematology_report(@year)
+        data = find_cached_report(@report_id)
+        data ||= cache_report(
+          Reports::MohService.generate_haematology_report(@year, @lab_location_id)
         )
         render json: data
       end
 
       def blood_bank
-        data = Reports::ReportCacheService.find(@report_id)
-        data ||= Reports::ReportCacheService.create(
-          Reports::MohService.generate_blood_bank_report(@year)
+        data = find_cached_report(@report_id)
+        data ||= cache_report(
+          Reports::MohService.generate_blood_bank_report(@year, @lab_location_id)
         )
         render json: data
       end
 
       def biochemistry
-        data = Reports::ReportCacheService.find(@report_id)
-        data ||= Reports::ReportCacheService.create(
-          Reports::MohService.generate_biochemistry_report(@year)
+        data = find_cached_report(@report_id)
+        data ||= cache_report(
+          Reports::MohService.generate_biochemistry_report(@year, @lab_location_id)
         )
         render json: data
       end
 
       def parasitology
-        data = Reports::ReportCacheService.find(@report_id)
-        data ||= Reports::ReportCacheService.create(
-          Reports::MohService.generate_parasitology_report(@year)
+        data = find_cached_report(@report_id)
+        data ||= cache_report(
+          Reports::MohService.generate_parasitology_report(@year, @lab_location_id)
         )
         render json: data
       end
 
       def microbiology
-        data = Reports::ReportCacheService.find(@report_id)
-        data ||= Reports::ReportCacheService.create(
-          Reports::MohService.generate_microbiology_report(@year)
+        data = find_cached_report(@report_id)
+        data ||= cache_report(
+          Reports::MohService.generate_microbiology_report(@year, @lab_location_id)
         )
         render json: data
       end
 
       def serology
-        data = Reports::ReportCacheService.find(@report_id)
-        data ||= Reports::ReportCacheService.create(
-          Reports::MohService.generate_serology_report(@year)
+        data = find_cached_report(@report_id)
+        data ||= cache_report(
+          Reports::MohService.generate_serology_report(@year, @lab_location_id)
         )
         render json: data
       end
 
       def tb_report
-        data = Reports::ReportCacheService.find(@report_id)
-        data ||= Reports::ReportCacheService.create(
-          Reports::MohService.generate_tb_report(@year)
+        data = find_cached_report(@report_id)
+        data ||= cache_report(
+          Reports::MohService.generate_tb_report(@year, @lab_location_id)
         )
         render json: data
       end
 
       private
 
+      # Cached reports are only reused for the lab location they were generated for
+      def find_cached_report(report_id)
+        Reports::ReportCacheService.find(report_id, lab_location_id: @lab_location_id)
+      end
+
+      def cache_report(data)
+        Reports::ReportCacheService.create(data, lab_location_id: @lab_location_id)
+      end
+
       def report_params
         @year = params.require(:year)
         @report_id = params[:report_id]
+        @lab_location_id = Reports::LabLocationFilter.normalize(params[:lab_location_id])
       end
     end
   end

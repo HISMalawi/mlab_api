@@ -17,12 +17,12 @@ module Reports
       end
 
       def generate_report
-        data = Report.where(year:, name: 'moh_biochemistry').first&.data
+        data = Report.where(year:, name: report_name('moh_biochemistry')).first&.data
         return data if data.present? && report_complete?(data)
 
         report_data = glucose + liver_fuction_test + biochem_tests
         data = update_report_counts(report_data)
-        Report.find_or_create_by(name: 'moh_biochemistry', year:).update(data:)
+        Report.find_or_create_by(name: report_name('moh_biochemistry'), year:).update(data:)
         data
       end
 
@@ -114,7 +114,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Glucose'], %w[NLIMS_TT_0038_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date), indicator
@@ -183,7 +183,7 @@ module Reports
             )}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date), indicator
@@ -216,7 +216,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Microprotein', 'Microalbumin', 'Haemoglobin A1c', 'HbA1c', 'Cholinesterase'], %w[NLIMS_TT_0069_MWI NLIMS_TT_0068_MWI NLIMS_TT_0067_MWI NLIMS_TT_0070_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND ts.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date), indicator

@@ -6,12 +6,13 @@ module Reports
   module Aggregate
     # Department report class
     class DepartmentReport
-      attr_accessor :from, :to, :department, :sql
+      attr_accessor :from, :to, :department, :sql, :lab_location_id
 
-      def initialize(from, to, department)
+      def initialize(from, to, department, lab_location_id = nil)
         @from = from
         @to = to
         @department = department
+        @lab_location_id = lab_location_id
         depart_condition = department == 'All' ? '' : "AND tt.department_id = #{Department.find_by_name(@department)&.id}"
         @sql = <<-SQL
             SELECT
@@ -32,7 +33,7 @@ module Reports
                 facility_sections fs ON fs.id = e.facility_section_id
             WHERE
                   t.status_id IN (4,5)
-                    AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'
+                    AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'#{location_condition}
             GROUP BY test_type , ward , MONTHNAME(t.created_date)
         SQL
       end
@@ -115,7 +116,7 @@ module Reports
                   'Platelets',
                   'FFPs',
                   'Cryoprecipitate')
-                  AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'
+                  AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'#{location_condition}
           GROUP BY blood_product , ward , age_range , gender
         SQL
         ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
@@ -162,7 +163,7 @@ module Reports
           WHERE
               t.status_id IN (4 , 5)
                   AND tr.value NOT IN ('', '0') AND tr.value IS NOT NULL
-                  AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'
+                  AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'#{location_condition}
           GROUP BY test_indicator_name,ward, critical_value_level;
         SQL
         ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
@@ -254,6 +255,10 @@ module Reports
                                     end
           }
         end
+      end
+
+      def location_condition
+        Reports::LabLocationFilter.condition(@lab_location_id)
       end
 
       def wards(data)
