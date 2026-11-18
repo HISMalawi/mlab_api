@@ -34,3 +34,9 @@ ciheb_gex_subscription:
   iblis_username: "YourUsername"
   iblis_password: "YourPassword"
   client_type: "other"
+
+# Basic auth credentials for the /sidekiq web dashboard.
+# If missing, the dashboard rejects all logins.
+sidekiq:
+  username: change_me
+  password: change_me
