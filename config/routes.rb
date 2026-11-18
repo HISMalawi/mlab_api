@@ -96,7 +96,12 @@ Rails.application.routes.draw do
         end
       end
       resources :test_panels
-      resources :test_results
+      resources :test_results do
+        collection do
+          get '/blood_packs' => 'test_results#blood_packs'
+          post '/blood_packs/authorize' => 'test_results#authorize_blood_packs'
+        end
+      end
       resources :facilities
       resources :facility_sections
       resources :statuses
