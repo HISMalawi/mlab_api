@@ -199,17 +199,26 @@ class Api::V1::PrintoutController < ApplicationController
 
   # Slip content as JSON, rendered by the client as an 80mm page and sent to the
   # device's print service (e.g. the built-in printer of an Android POS terminal)
+  #
+  # With encounter_id ("Print all tests for this patient") the slip covers every
+  # order of that visit, matching the A4 report; otherwise just order_id.
   def thermal_slip
     order_id = params[:order_id]
+    encounter_id = params[:encounter_id]
     is_cross_match = params[:is_cross_match].present? && params[:is_cross_match].to_s != 'false'
 
-    if order_id.blank?
+    if order_id.blank? && encounter_id.blank?
       render json: { error: 'Order ID is required' }, status: :unprocessable_entity
       return
     end
 
-    order = Order.find(order_id)
-    render json: EscposPrintService.slip_data(order, normalized_test_ids, is_cross_match:)
+    orders = encounter_id.present? ? Order.where(encounter_id:).order(:id).to_a : [Order.find(order_id)]
+    if orders.empty?
+      render json: { error: 'No orders found for this encounter' }, status: :not_found
+      return
+    end
+
+    render json: EscposPrintService.slip_data(orders, normalized_test_ids, is_cross_match:)
   end
 
   def print_stock_order

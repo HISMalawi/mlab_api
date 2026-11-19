@@ -21,9 +21,17 @@ module EscposPrintService
     # Structured slip content, shared by the ESC/POS renderer below and the
     # printout/thermal_slip endpoint (rendered as an 80mm page and printed through
     # the device's print service, for built-in printers that ignore raw ESC/POS text)
-    def slip_data(order, test_ids, is_cross_match: false)
+    #
+    # Accepts one order, or every order of a visit ("Print all tests for this
+    # patient"), and groups the tests by order like the A4 patient report.
+    def slip_data(orders, test_ids, is_cross_match: false)
+      orders = Array(orders)
+      order = orders.first
       person = order.encounter.client.person
-      tests = test_ids.present? ? Test.where(id: test_ids, order_id: order.id) : order.tests
+      tests_by_order = orders.to_h do |o|
+        [o, test_ids.present? ? Test.where(id: test_ids, order_id: o.id).to_a : o.tests.to_a]
+      end
+      all_tests = tests_by_order.values.flatten
       technician = User.current
 
       {
@@ -39,11 +47,16 @@ module EscposPrintService
         },
         accession_number: order.accession_number,
         crossmatch: (if is_cross_match
-                       { donor_unit_number: donor_unit_number(tests) || 'N/A',
-                         abo_rh_group: abo_rh_group(order) || 'N/A' }
+                       { donor_unit_number: donor_unit_number(all_tests) || 'N/A',
+                         abo_rh_group: orders.lazy.map { |o| abo_rh_group(o) }.find(&:present?) || 'N/A' }
                      end),
-        tests: tests.map do |test|
-          { name: test.test_type&.name, results: test_results(test), remarks: test_remarks(test) }
+        orders: tests_by_order.map do |o, tests|
+          {
+            accession_number: o.accession_number,
+            tests: tests.map do |test|
+              { name: test.test_type&.name, results: test_results(test), remarks: test_remarks(test) }
+            end
+          }
         end,
         technician: technician ? "#{technician.person&.fullname} (#{technician.username})" : 'N/A'
       }
@@ -52,6 +65,7 @@ module EscposPrintService
     def generate_report(order, test_ids, dimension = '80mm', is_cross_match: false)
       width = LINE_WIDTHS[dimension] || LINE_WIDTHS['80mm']
       slip = slip_data(order, test_ids, is_cross_match:)
+      all_tests = slip[:orders].flat_map { |o| o[:tests] }
       patient = slip[:patient]
       out = +''
 
@@ -66,7 +80,6 @@ module EscposPrintService
       out << field('Patient ID', patient[:id], width)
       out << field('Sex/DOB', "#{patient[:sex]} #{patient[:date_of_birth]}", width)
       out << field('Ward', patient[:ward], width)
-      out << field('Accession', slip[:accession_number], width)
       out << divider(width)
 
       if slip[:crossmatch]
@@ -76,17 +89,20 @@ module EscposPrintService
         out << BOLD_OFF
       end
 
-      slip[:tests].each do |test|
-        out << BOLD_ON << line(test[:name], width) << BOLD_OFF
-        out << line('  No results entered', width) if test[:results].empty?
-        test[:results].each do |result|
-          out << field("  #{result[:name]}", [result[:value], result[:unit]].compact_blank.join(' '), width)
+      slip[:orders].each do |o|
+        out << field('Accession', o[:accession_number], width)
+        o[:tests].each do |test|
+          out << BOLD_ON << line(test[:name], width) << BOLD_OFF
+          out << line('  No results entered', width) if test[:results].empty?
+          test[:results].each do |result|
+            out << field("  #{result[:name]}", [result[:value], result[:unit]].compact_blank.join(' '), width)
+          end
         end
+        out << divider(width)
       end
-      out << divider(width)
 
       out << BOLD_ON << line('Test Remarks', width) << BOLD_OFF
-      remarked_tests = slip[:tests].select { |test| test[:remarks].any? }
+      remarked_tests = all_tests.select { |test| test[:remarks].any? }
       out << line('No remarks available for these tests.', width) if remarked_tests.empty?
       remarked_tests.each do |test|
         out << line(test[:name], width)

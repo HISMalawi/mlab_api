@@ -115,7 +115,7 @@ RSpec.describe Api::V1::PrintoutController, type: :controller do
     it 'returns the slip content as JSON for device printing' do
       allow(Order).to receive(:find).with('42').and_return(slip_order)
       allow(EscposPrintService).to receive(:slip_data)
-        .with(slip_order, %w[7 8], is_cross_match: true)
+        .with([slip_order], %w[7 8], is_cross_match: true)
         .and_return({ title: 'CROSSMATCH RESULT', crossmatch: { donor_unit_number: 'DU-1' } })
 
       get :thermal_slip, params: { order_id: 42, test_ids: '["7","8"]', is_cross_match: 'true' }
@@ -126,10 +126,33 @@ RSpec.describe Api::V1::PrintoutController, type: :controller do
       expect(json.dig('crossmatch', 'donor_unit_number')).to eq('DU-1')
     end
 
+    it 'covers every order of the visit when encounter_id is given (print all tests)' do
+      first_order = instance_double(Order)
+      second_order = instance_double(Order)
+      relation = double(order: double(to_a: [first_order, second_order]))
+      allow(Order).to receive(:where).with(encounter_id: '5').and_return(relation)
+      allow(EscposPrintService).to receive(:slip_data)
+        .with([first_order, second_order], [], is_cross_match: false)
+        .and_return({ title: 'LABORATORY RESULT', orders: [{}, {}] })
+
+      get :thermal_slip, params: { order_id: 42, encounter_id: 5 }
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)['orders'].size).to eq(2)
+    end
+
+    it 'returns not found when the encounter has no orders' do
+      allow(Order).to receive(:where).with(encounter_id: '5').and_return(double(order: double(to_a: [])))
+
+      get :thermal_slip, params: { encounter_id: 5 }
+
+      expect(response).to have_http_status(:not_found)
+    end
+
     it 'treats is_cross_match=false as a normal lab result' do
       allow(Order).to receive(:find).with('42').and_return(slip_order)
       allow(EscposPrintService).to receive(:slip_data)
-        .with(slip_order, [], is_cross_match: false).and_return({ title: 'LABORATORY RESULT' })
+        .with([slip_order], [], is_cross_match: false).and_return({ title: 'LABORATORY RESULT' })
 
       get :thermal_slip, params: { order_id: 42, is_cross_match: 'false' }
 
