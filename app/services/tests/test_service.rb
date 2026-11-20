@@ -695,7 +695,9 @@ module Tests
         status: record['t_status'],
         order_status: record['o_status'],
         lab_location: LabLocation.where(id: record['lab_location_id']).first,
-        post_crossmatch_process: PostCrossmatchProcess.find_by(test_id: record['id'])
+        post_crossmatch_process: PostCrossmatchProcess.find_by(test_id: record['id']),
+        # ABO test whose results have to be entered before this cross-match's (see Tests::AboCrossMatchRule)
+        awaiting_abo_test_id: is_client_report ? nil : Tests::AboCrossMatchRule.awaiting_abo_id(record)
       }
       return json if is_test_list
 
