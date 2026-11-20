@@ -34,6 +34,40 @@ module Tests
                          status: record['t_status'])&.id
       end
 
+      # The blood group from the ABO test of the cross-match's order, shown on the cross-match result page:
+      # { test_id:, status:, results: [{ name:, value: }] }, or nil when the order has no ABO results yet
+      def abo_result_for(record)
+        return nil unless cross_match_code?(record['test_type_nlims_code'], record['test_type'])
+
+        abo_tests = Test.where(order_id: record['order_id'], test_type_id: abo_type_ids).order(id: :desc).to_a
+        statuses = Status.where(id: abo_tests.map(&:status_id)).pluck(:id, :name).to_h
+        abo = abo_tests.find { |test| RESULTS_ENTERED.include?(statuses[test.status_id]) }
+        return nil if abo.nil?
+
+        results = TestResult.where(test_id: abo.id).order(:id).index_by(&:test_indicator_id)
+        { test_id: abo.id, status: statuses[abo.status_id],
+          results: TestIndicator.where(id: results.keys).map { |indicator| { name: indicator.name, value: results[indicator.id].value } } }
+      end
+
+      # For an ABO test: the result of the order's other ABO test that already has results, so a different
+      # grouping can be flagged when this one is entered. { test_id:, status:, value: } or nil.
+      def previous_abo_result_for(record)
+        return nil unless abo_code?(record['test_type_nlims_code'], record['test_type'])
+
+        others = Test.where(order_id: record['order_id'], test_type_id: abo_type_ids).where.not(id: record['id'])
+                     .order(id: :desc).to_a
+        statuses = Status.where(id: others.map(&:status_id)).pluck(:id, :name).to_h
+        other = others.find { |test| RESULTS_ENTERED.include?(statuses[test.status_id]) }
+        return nil if other.nil?
+
+        { test_id: other.id, status: statuses[other.status_id], value: grouping_value(other.id) }
+      end
+
+      # The patient's blood group as given by the ABO result of a cross-match's order
+      def patient_group_value(abo_result)
+        Array(abo_result&.dig(:results)).map { |result| result[:value] }.find { |value| BloodCompatibility.group_code(value) }
+      end
+
       def cross_match_type?(test_type_id)
         type = TestType.unscoped.find_by(id: test_type_id)
         type.present? && cross_match_code?(type.nlims_code, type.name)
@@ -52,6 +86,16 @@ module Tests
         return nil if abo_tests.any? { |abo| RESULTS_ENTERED.include?(statuses[abo.status_id]) }
 
         abo_tests.find { |abo| !WILL_NOT_BE_DONE.include?(statuses[abo.status_id]) }
+      end
+
+      def grouping_value(test_id)
+        results = TestResult.where(test_id:).order(:id)
+        grouping = TestIndicator.find_by(name: 'Grouping')
+        (grouping && results.where(test_indicator_id: grouping.id).last || results.last)&.value
+      end
+
+      def abo_code?(nlims_code, name)
+        nlims_code == ABO_NLIMS_CODE || name.to_s.casecmp?(ABO_NAME)
       end
 
       def abo_type_ids
