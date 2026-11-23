@@ -6,6 +6,8 @@ module Reports
   module Moh
     # Microbiology reports
     class Microbiology < BaseReport
+      REPORT_NAME = 'moh_microbiology'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
 
@@ -16,10 +18,8 @@ module Reports
         initialize_report_counts
       end
 
-      def generate_report
-        data = Report.where(year:, name: 'moh_microbiology').first&.data
-        return data if data.present? && report_complete?(data)
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = number_of_afb_examined + new_tb_cases_examined + positive_new_tb_cases_examined + total_tb_lam +
                       total_pos_tb_lam + rif_resistance_detected + mtb_not_detected + mtb_detected + rif_resistance_not_detected +
                       rif_resistance_indeterminate + no_results + invalid + covid_tests_performed +
@@ -39,7 +39,6 @@ module Reports
                       total_cultures_with_growth_of_yeast_cells + total_ast_done + csf_ast_organisms + tb_tests_done
         data = update_report_counts(report_data)
         data = calculate_ast_percentages(data)
-        Report.find_or_create_by(name: 'moh_microbiology', year:).update(data:)
         data
       end
 
@@ -429,7 +428,7 @@ module Reports
             AND YEAR(t.created_date) = #{year}
             AND LOWER(MONTHNAME(t.created_date)) = '#{month_name}'
             AND t.status_id IN (4, 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND ds.voided = 0
             AND ds.interpretation IS NOT NULL
             AND ds.interpretation NOT IN ('', '0')
@@ -461,7 +460,7 @@ module Reports
             AND YEAR(t.created_date) = #{year}
             AND LOWER(MONTHNAME(t.created_date)) = '#{month_name}'
             AND t.status_id IN (4, 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND ds.voided = 0
             AND #{susceptibility_conditions}
         SQL
@@ -490,7 +489,7 @@ module Reports
                   AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -518,7 +517,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB Tests', 'GeneXpert Tests'], ['NLIMS_TT_0010_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -547,7 +546,7 @@ module Reports
                   AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy'], ['NLIMS_TI_0201_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND (tr.value LIKE '%+%' OR tr.value LIKE '%Scanty%' OR tr.value = 'Positive')
@@ -576,7 +575,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB LAM', 'Tuberculosis Lipoarabinomannan'], ['NLIMS_TT_0121_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -604,7 +603,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB LAM', 'Tuberculosis Lipoarabinomannan'], ['NLIMS_TT_0121_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value = 'Positive'
@@ -634,7 +633,7 @@ module Reports
                   AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['GeneXpert MTB', 'Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value LIKE '%NOT%'
@@ -664,7 +663,7 @@ module Reports
                   AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['GeneXpert MTB', 'Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND (tr.value LIKE '%DETECTED%' AND tr.value NOT LIKE '%NOT%')
@@ -694,7 +693,7 @@ module Reports
                   AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['GeneXpert RIF', 'Gene Xpert RIF Resistance'], ['NLIMS_TI_0203_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND (tr.value LIKE '%DETECTED%' AND tr.value NOT LIKE '%NOT%')
@@ -724,7 +723,7 @@ module Reports
                   AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['GeneXpert RIF', 'Gene Xpert RIF Resistance'], ['NLIMS_TI_0203_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value LIKE '%Indetermi%'
@@ -754,7 +753,7 @@ module Reports
                   AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['GeneXpert RIF', 'Gene Xpert RIF Resistance'], ['NLIMS_TI_0203_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value LIKE '%NOT%'
@@ -784,7 +783,7 @@ module Reports
                   AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['GeneXpert MTB', 'Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value LIKE '%Invalid%'
@@ -814,7 +813,7 @@ module Reports
                   AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['GeneXpert MTB', 'Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value LIKE '%No result%'
@@ -843,7 +842,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['COVID', 'COVID-19 Nucleic Acid Test', 'SARS COV-2 Rapid Antigen'], %w[NLIMS_TT_0120_MWI NLIMS_TT_0102_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -871,7 +870,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['COVID', 'COVID-19 Nucleic Acid Test', 'SARS COV-2 Rapid Antigen'], %w[NLIMS_TT_0120_MWI NLIMS_TT_0102_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value = 'Positive'
@@ -900,7 +899,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['COVID', 'COVID-19 Nucleic Acid Test', 'SARS COV-2 Rapid Antigen'], %w[NLIMS_TT_0120_MWI NLIMS_TT_0102_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value = 'Invalid'
@@ -929,7 +928,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['COVID', 'COVID-19 Nucleic Acid Test', 'SARS COV-2 Rapid Antigen'], %w[NLIMS_TT_0120_MWI NLIMS_TT_0102_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value = 'NO RESULTS'
@@ -958,7 +957,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['COVID', 'COVID-19 Nucleic Acid Test', 'SARS COV-2 Rapid Antigen'], %w[NLIMS_TT_0120_MWI NLIMS_TT_0102_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value = 'ERROR'
@@ -994,7 +993,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cuture & Sensitivity', 'Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
                   AND tr.value = 'Growth'
@@ -1029,7 +1028,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cuture & Sensitivity', 'Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0', 'No Growth', 'Growth of contaminants')
                   AND tr.value IS NOT NULL
                   AND tr.value NOT LIKE '%Growth of normal%'
@@ -1066,7 +1065,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cuture & Sensitivity', 'Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date), indicator
         SQL
@@ -1093,7 +1092,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Cholera', 'Cholera RDT'], %w[NLIMS_TI_0586_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date), indicator
         SQL
@@ -1121,7 +1120,7 @@ module Reports
                 AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Cholera', 'Cholera RDT'], %w[NLIMS_TI_0586_MWI])}
                 AND YEAR(t.created_date) = #{year}
                 AND t.status_id IN (4 , 5)
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
                 AND tr.value IS NOT NULL
                 AND tr.value = 'Positive'
           GROUP BY MONTHNAME(t.created_date)
@@ -1149,7 +1148,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Culture'], %w[NLIMS_TI_0784_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date), indicator
         SQL
@@ -1179,7 +1178,7 @@ module Reports
                   AND o.id IN #{GlobalService.fetch_ids(Organism, ['Cholera'], %w[NLIMS_ORG_0174_MWI NLIMS_ORG_0176_MWI NLIMS_ORG_0178_MWI NLIMS_ORG_0180_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value IS NOT NULL
                   AND tr.value = 'Growth'
           GROUP BY MONTHNAME(t.created_date)
@@ -1207,7 +1206,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Early Infant Diagnosis', 'HIV Early Infant Diagnosis Qualitative HIV Nucleic Acid Test'], %w[NLIMS_TT_0108_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id <> 1
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -1235,7 +1234,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Early Infant Diagnosis', 'HIV Early Infant Diagnosis Qualitative HIV Nucleic Acid Test'], %w[NLIMS_TT_0108_MWI])}
                   AND YEAR(t.created_date) = #{year}
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -1266,7 +1265,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Early Infant Diagnosis', 'HIV Early Infant Diagnosis Qualitative HIV Nucleic Acid Test'], %w[NLIMS_TT_0108_MWI])}
                 AND YEAR(t.created_date) = #{year}
                 AND t.status_id IN (4 , 5)
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
                 AND tr.value IS NOT NULL
                 AND tr.value NOT IN ('NO value', 'ERROR', 'INVALID', 'NEGATIVE', '', '0', 'h')
                 AND tr.value NOT LIKE '%NOT%'
@@ -1295,7 +1294,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Viral Load', 'HIV Viral Load Quantitative HIV Nucleic Acid Test'], %w[NLIMS_TT_0071_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id <> 1
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -1323,7 +1322,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Viral Load', 'HIV Viral Load Quantitative HIV Nucleic Acid Test'], %w[NLIMS_TT_0071_MWI])}
                 AND YEAR(t.created_date) = #{year}
                 AND t.status_id IN (4 , 5)
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
                 AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -1351,7 +1350,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Viral Load', 'HIV Viral Load Quantitative HIV Nucleic Acid Test'], %w[NLIMS_TT_0071_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND REPLACE(tr.value, ',', '') < 1000
               AND REPLACE(REPLACE(tr.value, ',', '') , ' ', '') < 1000
@@ -1388,7 +1387,7 @@ module Reports
             AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, [], specimen_nlims_codes)}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1417,7 +1416,7 @@ module Reports
             t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['CSF', 'Cerebrospinal Fluid'], %w[NLIMS_SP_0002_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1448,7 +1447,7 @@ module Reports
               AND t.specimen_id NOT IN #{csf_ids}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1478,7 +1477,7 @@ module Reports
               AND t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1508,7 +1507,7 @@ module Reports
               AND t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1538,7 +1537,7 @@ module Reports
               AND t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1568,7 +1567,7 @@ module Reports
               AND t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1598,7 +1597,7 @@ module Reports
               AND t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1628,7 +1627,7 @@ module Reports
               AND t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1670,7 +1669,7 @@ module Reports
               AND t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('' , '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1700,7 +1699,7 @@ module Reports
               AND t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB Tests'], %w[NLIMS_TT_0010_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('', '0')
               AND tr.value IS NOT NULL
             GROUP BY MONTHNAME(t.created_date)
@@ -1729,7 +1728,7 @@ module Reports
             t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['CSF', 'Cerebrospinal Fluid'], %w[NLIMS_SP_0002_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('', '0')
               AND (tr.value IN ('seen', 'growth') OR tr.value LIKE '%positive%')
               AND tr.value IS NOT NULL
@@ -1758,7 +1757,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['India Ink'], %w[NLIMS_TT_0006_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
             GROUP BY MONTHNAME(t.created_date)
@@ -1786,7 +1785,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['India Ink'], %w[NLIMS_TT_0006_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value = 'Positive'
               AND tr.value NOT IN ('', '0')
@@ -1815,7 +1814,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Gram Stain'], %w[NLIMS_TT_0003_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
             GROUP BY MONTHNAME(t.created_date)
@@ -1843,7 +1842,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Gram Stain'], %w[NLIMS_TT_0003_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value LIKE '%Positive%'
               AND tr.value NOT IN ('', '0')
@@ -1881,7 +1880,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Gram Stain'], %w[NLIMS_TT_0003_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
           GROUP BY MONTHNAME(t.created_date), indicator
@@ -1909,7 +1908,7 @@ module Reports
             t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['HVS'], ['NLIMS_SP_0008_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
             GROUP BY MONTHNAME(t.created_date)
@@ -1937,7 +1936,7 @@ module Reports
             t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['HVS'], ['NLIMS_SP_0008_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND (tr.value IN ('seen', 'growth') OR tr.value LIKE '%positive%')
               AND tr.value NOT IN ('', '0')
@@ -1966,7 +1965,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cryptococcus Antigen Test'], %w[NLIMS_TT_0023_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
             GROUP BY MONTHNAME(t.created_date)
@@ -1994,7 +1993,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cryptococcus Antigen Test'], %w[NLIMS_TT_0023_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value = 'Positive'
               AND tr.value NOT IN ('', '0')
@@ -2024,7 +2023,7 @@ module Reports
               AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['Blood', 'Venous Whole Blood', 'Serum'], %w[NLIMS_SP_0020_MWI NLIMS_SP_0003_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
             GROUP BY MONTHNAME(t.created_date)
@@ -2053,7 +2052,7 @@ module Reports
               AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['Blood', 'Venous Whole Blood', 'Serum'], %w[NLIMS_SP_0020_MWI NLIMS_SP_0003_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value = 'Positive'
               AND tr.value NOT IN ('', '0')
@@ -2082,7 +2081,7 @@ module Reports
             t.specimen_id IN #{report_utils.specimen_ids_like('Fluid')}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
             GROUP BY MONTHNAME(t.created_date)
@@ -2110,7 +2109,7 @@ module Reports
             t.specimen_id IN #{report_utils.specimen_ids_like('Swab')}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
             GROUP BY MONTHNAME(t.created_date)
@@ -2138,7 +2137,7 @@ module Reports
             t.specimen_id IN #{report_utils.specimen_ids_like('Swab')}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND (tr.value IN ('seen', 'growth', 'AFB SEEN  SCANTY','Scanty AAFB seen') OR tr.value LIKE '%positive%')
               AND tr.value NOT IN ('', '0')
@@ -2171,7 +2170,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
           GROUP BY MONTHNAME(t.created_date)
@@ -2199,7 +2198,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
               AND tr.value IN ('growth', 'Growth')
@@ -2228,7 +2227,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
               AND tr.value NOT IN ("Growth", "No Growth", "Growth of Yeast Cells",
@@ -2258,7 +2257,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
               AND tr.value IN ('No growth', 'no growth')
@@ -2287,7 +2286,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
               AND tr.value IN ('Mixed growth; no predominant organism')
@@ -2316,7 +2315,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
               AND tr.value IN ('Growth of normal flora; no pathogens isolated')
@@ -2345,7 +2344,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
               AND tr.value IN ('Growth of contaminants')
@@ -2374,7 +2373,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
               AND tr.value IN ('Growth of Yeast Cells')
@@ -2405,7 +2404,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
               AND tr.value IN ('Growth', 'growth')
@@ -2552,7 +2551,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
               AND tr.value IN ('Growth', 'growth')
@@ -2595,7 +2594,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB Tests'], %w[NLIMS_TT_0010_MWI])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4 , 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
           GROUP BY MONTHNAME(t.created_date), indicator

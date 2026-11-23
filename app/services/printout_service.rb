@@ -199,6 +199,12 @@ module PrintoutService
     end
 
     def tracking_a4_print_count(order_ids)
+      track_order_prints(order_ids)
+    end
+
+    # Records that the results of these orders were printed (A4 patient report or small zebra label); the printed
+    # results report uses these trails to tell collected results from uncollected ones.
+    def track_order_prints(order_ids)
       return unless order_ids.is_a?(Array)
 
       order_ids.each do |order_id|

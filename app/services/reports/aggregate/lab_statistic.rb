@@ -7,15 +7,17 @@ module Reports
     # LabStatistic reports module
     module LabStatistic
       class << self
-        def generate_report(from: nil, to: nil, department: nil)
+        def generate_report(from: nil, to: nil, department: nil, lab_location_id: nil)
           today = Date.today.strftime('%Y-%m-%d')
           from ||= today
           to ||= today
           department_condition = build_department_condition(department)
-          data = query_data(from, to, department_condition)
+          location_condition = Reports::LabLocationFilter.condition(lab_location_id)
+          data = query_data(from, to, department_condition + location_condition)
           {
             from:,
             to:,
+            lab_location_id: Reports::LabLocationFilter.normalize(lab_location_id),
             data: sanitize_data(data)
           }
         end

@@ -1,11 +1,11 @@
 module Reports
   module Aggregate
     class TurnAroundTime
-      def generate_report(from: nil, to: nil, unit: nil, department: nil)
+      def generate_report(from: nil, to: nil, unit: nil, department: nil, lab_location_id: nil)
         data = []
         test_types = fetch_test_types(department)
 
-        tests = fetch_tests(from, to, department)
+        tests = fetch_tests(from, to, department, lab_location_id)
         test_types.each do |test_type|
           test_type_tests = tests.where(test_type_id: test_type.id)
           tat = system_tat(test_type&.expected_tats&.value, test_type&.expected_tats&.unit, unit)
@@ -50,13 +50,13 @@ module Reports
         end
       end
 
-      def fetch_tests(from, to, department)
+      def fetch_tests(from, to, department, lab_location_id = nil)
         tests = Test.includes(:test_type)
                     .where(created_date: from..Date.parse(to).end_of_day)
                     .where.not(status_id: Status.where(name: %w[test-rejected rejected voided not-done]).ids)
 
         tests = tests.where(test_types: { department_id: department }) unless lab_reception?(department)
-        tests
+        Reports::LabLocationFilter.apply(tests, lab_location_id)
       end
 
       def initialize_test_type_data(name, tat)

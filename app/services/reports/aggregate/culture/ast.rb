@@ -2,9 +2,9 @@ module Reports
   module Aggregate
     module Culture
       class Ast
-        def generate_report(month:, year:)
+        def generate_report(month:, year:, lab_location_id: nil)
           organisms = Organism.includes(:drugs)
-          drug_susceptibility_results = fetch_drug_susceptibility_results(month, year)
+          drug_susceptibility_results = fetch_drug_susceptibility_results(month, year, lab_location_id)
           interpretations_by_organism = group_interpretations(drug_susceptibility_results)
           data = organisms.map do |organism|
             organism_data = build_organism_data(organism, interpretations_by_organism)
@@ -15,9 +15,12 @@ module Reports
 
         private
 
-        def fetch_drug_susceptibility_results(month, year)
-          DrugSusceptibility
-            .where('zone >= ? AND MONTH(created_date) = ? AND YEAR(created_date) = ? AND interpretation != ?', 1, month, year, '')
+        def fetch_drug_susceptibility_results(month, year, lab_location_id)
+          results = DrugSusceptibility
+                    .where('zone >= ? AND MONTH(created_date) = ? AND YEAR(created_date) = ? AND interpretation != ?', 1, month, year, '')
+          location_id = Reports::LabLocationFilter.normalize(lab_location_id)
+          results = results.where(test_id: Test.where(lab_location_id: location_id).select(:id)) unless location_id.nil?
+          results
             .select('organism_id, drug_id, interpretation, test_id, COUNT(*) AS interpretation_count')
             .group(:organism_id, :drug_id, :interpretation)
             .pluck(:organism_id, :drug_id, :interpretation, Arel.sql('GROUP_CONCAT(test_id) AS associated_ids'),

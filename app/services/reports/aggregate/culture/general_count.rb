@@ -2,8 +2,8 @@ module Reports
   module Aggregate
     module Culture
       class GeneralCount
-        def generate_report(month: nil, year: nil)
-          process_data(query_record(month:, year:))
+        def generate_report(month: nil, year: nil, lab_location_id: nil)
+          process_data(query_record(month:, year:, lab_location_id:))
         end
 
         def process_data(records)
@@ -17,7 +17,7 @@ module Reports
           data
         end
 
-        def query_record(month: nil, year: nil)
+        def query_record(month: nil, year: nil, lab_location_id: nil)
           department = Department.find_by(name: 'Microbiology').id
           ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
           Report.find_by_sql(
@@ -40,7 +40,7 @@ module Reports
                   where tt.id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
                   AND t.status_id IN (4,5)
                   AND tr.value NOT IN ('0', '')
-                  AND YEAR(t.created_date) =  #{year} AND month(t.created_date) = #{month}
+                  AND YEAR(t.created_date) =  #{year} AND month(t.created_date) = #{month}#{Reports::LabLocationFilter.condition(lab_location_id)}
                   GROUP BY result
           "
           )

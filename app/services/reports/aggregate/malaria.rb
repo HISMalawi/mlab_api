@@ -7,7 +7,7 @@ module Reports
     # Malaria reports module
     module Malaria
       class << self
-        def query_data_by_ward(from: nil, to: nil)
+        def query_data_by_ward(from: nil, to: nil, lab_location_id: nil)
           ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
           Report.find_by_sql("
           SELECT
@@ -39,13 +39,13 @@ module Reports
               t.test_type_id IN #{malaria_test_type_ids}
                   AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{Reports::LabLocationFilter.condition(lab_location_id)}
                   AND tr.value NOT IN ('' , '0')
                   AND tr.value IS NOT NULL
           GROUP BY ward")
         end
 
-        def query_data_by_female_preg(from: nil, to: nil)
+        def query_data_by_female_preg(from: nil, to: nil, lab_location_id: nil)
           ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
           Report.find_by_sql("
             SELECT
@@ -77,7 +77,7 @@ module Reports
               t.test_type_id IN #{malaria_test_type_ids}
                   AND t.created_date BETWEEN '#{from.to_date.beginning_of_day}' AND '#{to.to_date.end_of_day}'
                   AND t.status_id IN (4 , 5)
-                  AND t.voided = 0
+                  AND t.voided = 0#{Reports::LabLocationFilter.condition(lab_location_id)}
                   AND tr.value NOT IN ('' , '0')
                   AND tr.value IS NOT NULL
                   AND fs.id IN #{Reports::Moh::ReportUtils.facility_section_ids('Maternity')}
@@ -85,7 +85,7 @@ module Reports
                   AND TIMESTAMPDIFF(YEAR, DATE(p.date_of_birth), DATE(t.created_date)) > 10")
         end
 
-        def query_data_by_gender(from: nil, to: nil)
+        def query_data_by_gender(from: nil, to: nil, lab_location_id: nil)
           ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
           Report.find_by_sql("
             SELECT
@@ -117,13 +117,13 @@ module Reports
                 t.test_type_id IN #{malaria_test_type_ids}
                     AND t.created_date BETWEEN '#{from.to_date.beginning_of_day}' AND '#{to.to_date.end_of_day}'
                     AND t.status_id IN (4 , 5)
-                    AND t.voided = 0
+                    AND t.voided = 0#{Reports::LabLocationFilter.condition(lab_location_id)}
                     AND tr.value NOT IN ('' , '0')
                     AND tr.value IS NOT NULL
             GROUP BY gender")
         end
 
-        def query_data_by_encounter_type(from: nil, to: nil)
+        def query_data_by_encounter_type(from: nil, to: nil, lab_location_id: nil)
           ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
           Report.find_by_sql("
             SELECT
@@ -157,7 +157,7 @@ module Reports
                 t.test_type_id IN #{malaria_test_type_ids}
                     AND t.created_date BETWEEN '#{from.to_date.beginning_of_day}' AND '#{to.to_date.end_of_day}'
                     AND t.status_id IN (4 , 5)
-                    AND t.voided = 0
+                    AND t.voided = 0#{Reports::LabLocationFilter.condition(lab_location_id)}
                     AND tr.value NOT IN ('' , '0')
                     AND tr.value IS NOT NULL
             GROUP BY encounter_type")
@@ -754,11 +754,11 @@ module Reports
           summary
         end
 
-        def generate_report(from, to)
-          by_ward = query_data_by_ward(from:, to:)
-          by_gender = query_data_by_gender(from:, to:)
-          by_encounter_type = query_data_by_encounter_type(from:, to:)
-          by_female_preg = query_data_by_female_preg(from:, to:)
+        def generate_report(from, to, lab_location_id = nil)
+          by_ward = query_data_by_ward(from:, to:, lab_location_id:)
+          by_gender = query_data_by_gender(from:, to:, lab_location_id:)
+          by_encounter_type = query_data_by_encounter_type(from:, to:, lab_location_id:)
+          by_female_preg = query_data_by_female_preg(from:, to:, lab_location_id:)
           summary_by_ward = process_data_by_ward(by_ward)
           summary_by_gender = summary_by_gender(by_gender)
           summary_by_encounter_type = summary_by_encounter_type(by_encounter_type)
@@ -768,6 +768,7 @@ module Reports
           {
             from:,
             to:,
+            lab_location_id: Reports::LabLocationFilter.normalize(lab_location_id),
             data: {
               by_ward: transform_data(by_ward, 'ward'),
               by_gender: transform_data(by_gender, 'gender'),
