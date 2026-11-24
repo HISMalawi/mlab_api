@@ -33,3 +33,9 @@ expired_stock_write_off_job:
   cron:  "1 0 * * *"
   class: "ExpiredStockWriteOffJob"
   queue: default
+
+machine_result_cleanup_job:
+  name: "Clean up machine results no longer needed daily at 01:00"
+  cron: "0 1 * * *"
+  class: "MachineResultCleanupJob"
+  queue: default
