@@ -17,25 +17,29 @@ module StockManagement
                              .group(
                                'stock_items.id',
                                'stocks.stock_location_id',
+                               'stocks.id',
                                'stocks.minimum_order_level',
                                'stocks.quantity',
                                'stock_transactions.batch',
-                               'stock_transactions.lot'
+                               'stock_transactions.lot',
+                               'stock_transactions.expiry_date'
                              )
                              .select(
                                'stock_items.*',
                                'stocks.stock_location_id',
+                               'stocks.id as stock_id',
                                'stocks.minimum_order_level',
                                'stocks.quantity',
                                'stock_transactions.batch as batches',
-                               'stock_transactions.lot as lots'
+                               'stock_transactions.lot as lots',
+                               'stock_transactions.expiry_date as expiry_date'
                              )
           stock_items.each do |item|
             item.quantity = StockManagement::StockService.last_stock_transaction(
-              item.id,
+              item.stock_id,
               item.lots,
               item.batches,
-              nil
+              item.expiry_date
             )&.remaining_balance
           end
         else
@@ -214,21 +218,47 @@ module StockManagement
       def issue_stock_out(transaction_type, params)
         sending_to = params[:sending_to]
         stock_status_reason = params[:stock_status_reason]
+        stock_items = params[:stock_items]
+        return false if stock_items.blank?
+
+        issued = false
         ActiveRecord::Base.transaction do
-          stock_movement = stock_movement_record(transaction_type, sending_to)
-          params[:stock_items].each do |stock_item|
+          stock_ids_by_item = Stock.where(stock_item_id: stock_items.map { |item| item[:stock_item_id] }.uniq)
+                                   .order(:id).lock.to_a.index_by(&:stock_item_id)
+          required_by_lot = Hash.new(0)
+          stock_items.each do |stock_item|
             lot = stock_item[:lot]
             batch = stock_item[:batch]
             expiry_date = stock_item[:expiry_date]
-            quantity_to_issue = stock_item[:quantity].to_i
-            stock = Stock.find_by(stock_item_id: stock_item[:stock_item_id])
-            return false unless stock_deduction_allowed?(stock.id, lot, batch, expiry_date, quantity_to_issue)
+            quantity_to_issue = stock_item[:quantity].to_s.to_i
+            stock = stock_ids_by_item[stock_item[:stock_item_id].to_s.to_i]
+            next unless stock && quantity_to_issue.positive?
+
+            key = [stock.id, lot, batch, expiry_date]
+            required_by_lot[key] += quantity_to_issue
+          end
+
+          valid_lines = stock_items.all? do |stock_item|
+            stock = stock_ids_by_item[stock_item[:stock_item_id].to_s.to_i]
+            stock && stock_item[:quantity].to_s.to_i.positive?
+          end
+          valid_balances = required_by_lot.all? do |(stock_id, lot, batch, expiry_date), quantity|
+            stock_deduction_allowed?(stock_id, lot, batch, expiry_date, quantity)
+          end
+          raise ActiveRecord::Rollback unless valid_lines && valid_balances
+
+          stock_movement = stock_movement_record(transaction_type, sending_to)
+          stock_items.each do |stock_item|
+            stock = stock_ids_by_item.fetch(stock_item[:stock_item_id].to_s.to_i)
+            quantity_to_issue = stock_item[:quantity].to_s.to_i
 
             stock_item[:sending_to] = sending_to
             stock_transaction = stock_transaction(stock.id, transaction_type, -quantity_to_issue, stock_item)
             stock_movement_status(stock_transaction.id, 'Pending', stock_status_reason, stock_movement.id)
           end
+          issued = true
         end
+        issued
       end
 
       def approve_stock_movement(stock_movement_id)

@@ -30,7 +30,7 @@ module Api
       def issue_stock_out
         issued = StockManagement::StockService.issue_stock_out('Out', params)
         message = issued ? 'Stock issued successfully' : 'Stock not issued, insufficient stock'
-        render json: { message: }
+        render json: { message: }, status: issued ? :ok : :unprocessable_entity
       end
 
       def approve_stock_movement
