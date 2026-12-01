@@ -19,35 +19,37 @@ module Api
         test_id = permitted[:test_id]
         indicators = permitted[:test_indicators]
         remarks = permitted[:remarks]
-        unless permitted.key?(:test_id) && permitted.key?(:test_indicators)
+        blood_packs = permitted[:blood_packs]
+        unless permitted.key?(:test_id) && (permitted.key?(:test_indicators) || blood_packs.present?)
           render json: { message: MessageService::MISSING_REQUIRED_PARAMETERS }, status: :bad_request and return
         end
 
         results = []
         ActiveRecord::Base.transaction do
-          Remark.find_or_create_by(tests_id: test_id).update(value: remarks)
-          results = indicators.collect do |indicator_obj|
-            test_indicator_id = indicator_obj[:indicator]
-            value = indicator_obj[:value]
-            machine_name = indicator_obj[:machine_name]
-            unless TestIndicator.find_by_id(test_indicator_id).present?
-              render json: { message: "Indicator with id #{test_indicator_id} not does not exists" },
-                     status: :bad_request and return
-            end
-
-            # Handle cross match results with same pack number
-            # void_previous_x_matches(test_indicator_id, value) if Test.find(test_id).test_type_id == 30
-            test_result = TestResult.find_by(test_id:, test_indicator_id:)
-            test_result&.void('Edited')
-            next if value.blank?
-
-            value = value&.gsub('$', '')&.strip if value.present?
-            save_value_as_option(test_id, test_indicator_id, value) if save_as_option?(indicator_obj[:save_as_option])
-            TestResult.create!(test_id:, test_indicator_id:, value:,
-                               result_date: Time.now, machine_name:)
+          # Adding blood packs to a verified cross-match never changes the verified test itself
+          unless blood_packs.present? && Test.find(test_id).status == 'verified'
+            results = Tests::TestResultsService.save_results(test_id:, indicators: indicators || [], remarks:)
           end
+          # Extra blood packs (pints) entered on a cross-match become new cross-match tests on the same order
+          Tests::BloodPackService.add_packs(Test.find(test_id), blood_packs)
         end
         render json: results
+      rescue Tests::TestResultsService::UnknownIndicator => e
+        render json: { message: e.message }, status: :bad_request
+      rescue Tests::BloodPackService::NotAllowed => e
+        render json: { error: e.message }, status: :unprocessable_entity
+      end
+
+      # Other blood packs (cross-match tests) on the order of the given cross-match test
+      def blood_packs
+        render json: Tests::BloodPackService.other_packs(Test.find(params.require(:test_id)))
+      end
+
+      # Authorises all completed blood packs on the order of the given cross-match test
+      def authorize_blood_packs
+        render json: Tests::BloodPackService.authorize_packs(Test.find(params.require(:test_id)), User.current)
+      rescue Tests::BloodPackService::NotAllowed => e
+        render json: { error: e.message }, status: :unprocessable_entity
       end
 
       def update
@@ -63,26 +65,8 @@ module Api
       private
 
       def test_result_params
-        params.permit(:test_id, :remarks, test_indicators: %i[indicator value machine_name save_as_option])
-      end
-
-      def save_as_option?(flag)
-        ActiveModel::Type::Boolean.new.cast(flag) == true
-      end
-
-      # Stores a manually entered ("Other") result as a selectable option of a
-      # dropdown measure for the test's test type, so it is offered next time.
-      def save_value_as_option(test_id, test_indicator_id, value)
-        return if value.blank?
-
-        test_type_id = Test.find(test_id).test_type_id
-        mapping = TestTypeTestIndicator.find_by(test_types_id: test_type_id, test_indicators_id: test_indicator_id)
-        return unless %w[auto_complete alpha_numeric].include?(mapping&.test_indicator_type)
-
-        existing = TestIndicatorRange.where(test_indicator_id:, test_type_id:, retired: 0)
-        return if existing.exists?(['LOWER(value) = ?', value.downcase])
-
-        TestIndicatorRange.create!(test_indicator_id:, test_type_id:, value:, interpretation: value, sex: 'Both')
+        params.permit(:test_id, :remarks, test_indicators: %i[indicator value machine_name save_as_option],
+                                          blood_packs: [{ test_indicators: %i[indicator value machine_name save_as_option] }])
       end
 
       def void_previous_x_matches(test_indicator_id, value)
