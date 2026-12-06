@@ -24,7 +24,7 @@ module ThermalPrintService
     # report_url: the patient report page in its thermal layout
     def print_report(report_url, printer_name, order_ids)
       printed = send_to_printer(escpos(screenshot(report_url)), printer_name)
-      PrintoutService.track_order_prints(order_ids) if printed
+      PrintoutService.track_order_prints(order_ids, printer_name) if printed
       printed
     end
 

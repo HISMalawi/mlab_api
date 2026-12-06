@@ -197,7 +197,11 @@ Rails.application.routes.draw do
           get '/get_drug_susceptibility_test_results' => 'culture_observations#get_drug_susceptibility_test_results'
         end
       end
-      resources :printers
+      resources :printers do
+        collection do
+          get '/last_used' => 'printers#last_used'
+        end
+      end
       resources :moh_reports do
         collection do
           get '/report_indicators' => 'moh_reports#report_indicators'

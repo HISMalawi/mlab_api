@@ -103,13 +103,13 @@ RSpec.describe ThermalPrintService do
       allow(PrintoutService).to receive(:track_order_prints)
     end
 
-    it 'sends the receipt to the printer as is and counts the orders as printed' do
+    it 'sends the receipt to the printer as is and counts the orders as printed on it' do
       allow(described_class).to receive(:system).and_return(true)
 
       expect(described_class.print_report(url, 'EPSON-TM-T20', [7, 8])).to be(true)
       expect(described_class).to have_received(:system)
         .with('lp', '-d', 'EPSON-TM-T20', '-o', 'raw', kind_of(String), out: File::NULL, err: File::NULL)
-      expect(PrintoutService).to have_received(:track_order_prints).with([7, 8])
+      expect(PrintoutService).to have_received(:track_order_prints).with([7, 8], 'EPSON-TM-T20')
     end
 
     it 'does not count the orders as printed when the printer does not take the job' do

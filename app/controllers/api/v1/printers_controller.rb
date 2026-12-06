@@ -12,6 +12,11 @@ module Api
       def show
         render json: @printer
       end
+
+      # The printers the logged in user last printed patient reports on, offered first in the print dialog
+      def last_used
+        render json: PrintoutService.last_used_printers(User.current)
+      end
     
       def create
         @printer = Printer.unscoped.find_or_create_by!(name: printer_params[:name])
