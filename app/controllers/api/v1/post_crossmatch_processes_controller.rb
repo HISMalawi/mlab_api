@@ -29,7 +29,6 @@ module Api
           :collected_by,
           :collection_date,
           :transfusion_outcome,
-          :pack_number,
           :returned,
           :returned_by,
           :returned_date,

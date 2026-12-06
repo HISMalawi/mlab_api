@@ -5,16 +5,7 @@ module Api
     
       def index
         @printers = Printer.all
-        if params[:printer_type].present?
-          if params[:printer_type] == 'thermal'
-            @printers = @printers.where(printer_type: %w[thermal_80mm thermal_110mm])
-          elsif params[:printer_type] == 'laser'
-            @printers = @printers.where(printer_type: 'laser')
-          else
-            @printers = @printers.where(printer_type: params[:printer_type])
-          end
-        end
-        @printers = @printers.where(location: params[:location]) if params[:location].present?
+        @printers = @printers.where(printer_type: params[:printer_type]) if params[:printer_type].present?
         render json: @printers
       end
       
@@ -22,11 +13,12 @@ module Api
         render json: @printer
       end
     
-def create
-    @printer = Printer.unscoped.find_or_create_by!(name: printer_params[:name])
-    @printer.update(voided: 0, voided_reason: nil, **printer_params.to_h)
-    render json: @printer, status: :created
-  end
+      def create
+        @printer = Printer.unscoped.find_or_create_by!(name: printer_params[:name])
+        @printer.update(voided: 0, voided_reason: nil, name: printer_params[:name],
+        description: printer_params[:description], printer_type: printer_params[:printer_type] || 'a4')
+        render json: @printer, status: :created
+      end
     
       def update
         @printer.update!(printer_params)
@@ -45,17 +37,7 @@ def create
       end
 
       def printer_params
-        params.permit(
-          :name, 
-          :description, 
-          :printer_type,
-          :paper_width,
-          :is_adhesive,
-          :ip_address,
-          :port,
-          :location,
-          :voided_reason
-        )
+        params.require(:printer).permit(:name, :description, :printer_type, :voided_reason)
       end
     end
   end
