@@ -6,8 +6,25 @@ module Reports
   module Moh
     # parasitology reports
     class Parasitology < BaseReport
+      REPORT_NAME = 'moh_parasitology'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
+
+      # MySQL REGEXP (case-insensitive) matching the ways a positive Schistosoma haematobium result is recorded:
+      #   - the full name or a misspelling of it (schistosoma, schitosoma, ...)
+      #   - haematobium spellings (haematobium, hematobium, heamatobium, haemtobium, ...)
+      #   - miracidia
+      #   - the abbreviation "SH" / "S.H" / "SHA" standing alone, e.g. "SH OVA SEEN", "+ S.H"
+      # It deliberately avoids backslashes (they get unescaped by both Ruby and MySQL) and does not match
+      # negatives ("no ova/parasites seen"), other parasites (Trichomonas) or bare grades ("+", "2+").
+      SCHISTOSOMA_HAEMATOBIUM_PATTERN =
+        '(sch[a-z]*som|h[ae]+m[a]?tob|miracid|(^|[^a-z])s[. ]*h[a]?([^a-z]|$))'
+
+      # MySQL REGEXP (case-insensitive) matching a positive Trichomonas vaginalis result: the full name or a
+      # misspelling of it (Trichomonas, Tricomonas, ...), "vaginalis", or the abbreviation "T.V" / "T. V".
+      TRICHOMONAS_VAGINALIS_PATTERN =
+        '(tri[ck]h?[a-z]*mon|vaginalis|(^|[^a-z])t[. ]*v([^a-z]|$))'
 
       def initialize
         super
@@ -16,10 +33,8 @@ module Reports
         initialize_report_counts
       end
 
-      def generate_report
-        data = Report.where(year:, name: 'moh_parasitology').first&.data
-        return data if data.present?
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = total_malaria_microscopy_tests + total_malaria_microscopy_positive +
                       malaria_microscopy_less_5yrs + positive_malaria_slides_less_5yrs +
                       malaria_microscopy_greater_5yrs + malaria_microscopy_unknown_age +
@@ -27,10 +42,9 @@ module Reports
                       total_mrdts_done + positive_mrdts_done + mrdts_less_5yrs + positive_mrdts_less_5yrs +
                       mrdts_greater_5yrs + positive_mrdts_greater_5yrs + total_trypanosome_tests +
                       positive_trypanosome_tests + total_urine_microscopy + schistosome_haematobium_tests +
-                      other_urine_parasites + urine_chemistries_count + semen_analysis_tests + blood_parasites_count +
+                      trichomonas_vaginalis_tests + other_urine_parasites + urine_chemistries_count + semen_analysis_tests + blood_parasites_count +
                       blood_parasites_seen + stool_microscopy_tests + stool_microscopy_parasites_seen
         data = update_report_counts(report_data)
-        Report.find_or_create_by(name: 'moh_parasitology', year:).update(data:)
         data
       end
 
@@ -56,6 +70,7 @@ module Reports
         'Positive tests',
         'Urine microscopy total',
         'Schistosoma Haematobium',
+        'Trichomonas Vaginalis seen',
         'Other urine parasites',
         'Urine chemistry (count)',
         'Semen analysis (count)',
@@ -111,7 +126,7 @@ module Reports
             AND ti.id IN #{report_utils.test_indicator_ids('Malaria Indicators')}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -140,7 +155,7 @@ module Reports
             AND ti.id IN #{report_utils.test_indicator_ids('Malaria Indicators')}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value NOT IN ( '', 'NMPS', 'Negative',  'no malaria palasite seen','No malaria parasites seen', 'No tryps seen', 'No parasite seen', '0', 'NPS', ' NMPS')
             AND tr.value NOT LIKE '%No parasi%'
@@ -180,7 +195,7 @@ module Reports
             AND YEAR(t.created_date) = #{year}
             AND (TIMESTAMPDIFF(YEAR, DATE(p.date_of_birth), DATE(t.created_date)) <= 5)
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -218,7 +233,7 @@ module Reports
                 AND YEAR(t.created_date) = #{year}
                 AND (TIMESTAMPDIFF(YEAR, DATE(p.date_of_birth), DATE(t.created_date)) <= 5)
                 AND t.status_id IN (4 , 5)
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
                 AND tr.value NOT  IN ('', '0')
                 AND tr.value NOT IN ( '', 'NMPS', 'Negative', 'no malaria palasite seen','No malaria parasites seen', 'No tryps seen', 'No parasite seen', '0', 'NPS', ' NMPS')
           AND tr.value NOT LIKE '%No parasi%'
@@ -258,7 +273,7 @@ module Reports
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
             AND (TIMESTAMPDIFF(YEAR, DATE(p.date_of_birth), DATE(t.created_date)) > 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -296,7 +311,7 @@ module Reports
                 AND YEAR(t.created_date) = #{year}
                 AND t.status_id IN (4 , 5)
                 AND (TIMESTAMPDIFF(YEAR, DATE(p.date_of_birth), DATE(t.created_date)) > 5)
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
                 AND tr.value NOT  IN ('', '0')
                 AND tr.value NOT IN ( '', 'NMPS', 'Negative', 'no malaria palasite seen','No malaria parasites seen', 'No tryps seen', 'No parasite seen', '0', 'NPS', ' NMPS')
           AND tr.value NOT LIKE '%No parasi%'
@@ -336,7 +351,7 @@ module Reports
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
             AND p.date_of_birth IS NULL
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -374,7 +389,7 @@ module Reports
                 AND YEAR(t.created_date) = #{year}
                 AND t.status_id IN (4 , 5)
                 AND p.date_of_birth IS NULL
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
                 AND tr.value NOT  IN ('', '0')
                 AND tr.value NOT IN ( '', 'NMPS', 'Negative', 'no malaria palasite seen','No malaria parasites seen', 'No tryps seen', 'No parasite seen', '0', 'NPS', ' NMPS')
           AND tr.value NOT LIKE '%No parasi%'
@@ -413,7 +428,7 @@ module Reports
             AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, 'MRDT', ['NLIMS_TI_0590_MWI'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -450,7 +465,7 @@ module Reports
                 AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, 'MRDT', ['NLIMS_TI_0590_MWI'])}
                 AND YEAR(t.created_date) = #{year}
                 AND t.status_id IN (4 , 5)
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
                 AND tr.value NOT IN ('', '0')
           AND tr.value = 'Positive'
                 AND tr.value IS NOT NULL
@@ -489,7 +504,7 @@ module Reports
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
             AND (TIMESTAMPDIFF(YEAR, DATE(p.date_of_birth), DATE(t.created_date)) <= 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -527,7 +542,7 @@ module Reports
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
             AND (TIMESTAMPDIFF(YEAR, DATE(p.date_of_birth), DATE(t.created_date)) <= 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value = 'Positive'
             AND tr.value IS NOT NULL
@@ -566,7 +581,7 @@ module Reports
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
             AND (TIMESTAMPDIFF(YEAR, DATE(p.date_of_birth), DATE(t.created_date)) > 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -604,7 +619,7 @@ module Reports
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
             AND (TIMESTAMPDIFF(YEAR, DATE(p.date_of_birth), DATE(t.created_date)) > 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT  IN ('', '0')
             AND tr.value = 'Positive'
             AND tr.value IS NOT NULL
@@ -641,7 +656,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, %w[Trypanosome Trypanosomiasis], ['NLIMS_TT_0123_MWI'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -677,7 +692,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, %w[Trypanosome Trypanosomiasis], ['NLIMS_TT_0123_MWI'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value IN ('Positive', 'Seen')
             AND tr.value IS NOT NULL
@@ -714,7 +729,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, %w[Urine Microscopy Urine Microscopy (Paeds)], ['NLIMS_TT_0012_MWI'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -743,10 +758,40 @@ module Reports
             AND ti.id IN #{report_utils.test_indicator_ids(['Schistosoma Haematobium', 'Parasites'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value IS NOT NULL
-            AND tr.value LIKE '%schistosom%'
+            AND tr.value REGEXP '#{SCHISTOSOMA_HAEMATOBIUM_PATTERN}'
+          GROUP BY MONTHNAME(t.created_date)
+        SQL
+      end
+
+      def trichomonas_vaginalis_tests
+        ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
+        Report.find_by_sql <<~SQL
+          SELECT
+            MONTHNAME(t.created_date) AS month,
+            COUNT(DISTINCT t.id) AS total, 'Trichomonas Vaginalis seen' AS indicator,
+            GROUP_CONCAT(DISTINCT t.id) AS associated_ids
+          FROM
+            tests t
+                INNER JOIN
+            test_type_indicator_mappings ttim ON ttim.test_types_id = t.test_type_id
+                INNER  JOIN
+            test_indicators ti ON ti.id = ttim.test_indicators_id
+              INNER JOIN
+            test_results tr ON tr.test_indicator_id = ti.id
+              AND tr.test_id = t.id
+              AND tr.voided = 0
+          WHERE
+            t.test_type_id IN #{report_utils.test_type_ids(['Schistosome Haematobiums', 'Schistosome Haematobium', 'Urine Microscopy'])}
+            AND ti.id IN #{report_utils.test_indicator_ids(['Schistosoma Haematobium', 'Parasites'])}
+            AND YEAR(t.created_date) = #{year}
+            AND t.status_id IN (4 , 5)
+            AND t.voided = 0#{location_condition}
+            AND tr.value NOT IN ('', '0')
+            AND tr.value IS NOT NULL
+            AND tr.value REGEXP '#{TRICHOMONAS_VAGINALIS_PATTERN}'
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -780,7 +825,7 @@ module Reports
             t.test_type_id IN #{report_utils.test_type_ids('Other urine parasites')}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -808,7 +853,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Urine Chemistry', 'Urine Chemistries'], ['NLIMS_TT_0013_MWI'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -844,7 +889,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, 'Semen Analysis', ['NLIMS_TT_0017_MWI'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -880,7 +925,7 @@ module Reports
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, 'Blood Parasites Screen', ['NLIMS_TT_0322_MWI'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -916,7 +961,7 @@ module Reports
                 t.test_type_id IN #{GlobalService.fetch_ids(TestType, 'Blood Parasites Screen', ['NLIMS_TT_0322_MWI'])}
                 AND YEAR(t.created_date) = #{year}
                 AND t.status_id IN (4 , 5)
-                AND t.voided = 0
+                AND t.voided = 0#{location_condition}
                 AND tr.value NOT IN ('', '0')
                 AND tr.value NOT LIKE '%no%'
           AND tr.value NOT IN ('NMPS', 'NPS', '')
@@ -955,7 +1000,7 @@ module Reports
             AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, 'Microscopy', ['NLIMS_TI_0820_MWI'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -992,7 +1037,7 @@ module Reports
             AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, 'Microscopy', ['NLIMS_TI_0820_MWI'])}
             AND YEAR(t.created_date) = #{year}
             AND t.status_id IN (4 , 5)
-            AND t.voided = 0
+            AND t.voided = 0#{location_condition}
             AND tr.value NOT IN ('', '0')
             AND tr.value NOT IN ('', '0', 'NPS','NMPS')
             AND tr.value IS NOT NULL

@@ -30,8 +30,13 @@ module Api
 
       def update
         user_service.update_user(@user, user_params)
-        unless @user.username == user_params[:user][:username]
-          user_service.change_username(@user, user_params[:user][:username])
+        User.transaction do
+          unless @user.username == user_params[:user][:username]
+            user_service.change_username(@user, user_params[:user][:username])
+          end
+          unless @user.email == user_params[:user][:email]
+            user_service.change_email(@user, user_params[:user][:email])
+          end
         end
         unless user_params[:user][:password].blank?
           roles = UserRoleMapping.joins(:role).where("user_role_mappings.user_id=#{User.current.id}").pluck('roles.name')
@@ -84,7 +89,7 @@ module Api
 
       def user_params
         params.permit(
-          user: %i[username password old_password],
+          user: %i[username email password old_password],
           person: %i[first_name middle_name last_name sex date_of_birth],
           roles: [],
           departments: [],

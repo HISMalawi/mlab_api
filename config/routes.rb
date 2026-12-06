@@ -3,6 +3,32 @@
 require 'sidekiq/web'
 require 'sidekiq/cron/web'
 
+# Basic auth for the /sidekiq dashboard, credentials read from config/application.yml:
+#   sidekiq:
+#     username: admin
+#     password: change_me
+# Fails closed: if the credentials are missing, every login attempt is rejected.
+sidekiq_web_config = begin
+  YAML.load_file(Rails.root.join('config/application.yml'), aliases: true)&.fetch('sidekiq', nil) || {}
+rescue Errno::ENOENT
+  {}
+end
+
+Sidekiq::Web.use Rack::Auth::Basic, 'Sidekiq' do |username, password|
+  expected_username = sidekiq_web_config['username'].to_s
+  expected_password = sidekiq_web_config['password'].to_s
+
+  if expected_username.empty? || expected_password.empty?
+    Rails.logger.error('Sidekiq dashboard locked: config/application.yml is missing sidekiq.username/sidekiq.password')
+    next false
+  end
+
+  # Evaluate both comparisons so timing does not reveal which one failed
+  username_ok = ActiveSupport::SecurityUtils.secure_compare(username.to_s, expected_username)
+  password_ok = ActiveSupport::SecurityUtils.secure_compare(password.to_s, expected_password)
+  username_ok & password_ok
+end
+
 Rails.application.routes.draw do
   mount Rswag::Ui::Engine => '/'
   mount Rswag::Api::Engine => '/'
@@ -37,6 +63,21 @@ Rails.application.routes.draw do
           put '/update_permissions/' => 'roles#update_permissions'
         end
       end
+      resources :mailing_lists, only: %i[index] do
+        member do
+          get :members, to: 'mailing_list_memberships#index'
+          post 'users/:user_id', to: 'mailing_list_memberships#add_user'
+          delete 'users/:user_id', to: 'mailing_list_memberships#remove_user'
+          post 'roles/:role_id', to: 'mailing_list_memberships#add_role'
+          delete 'roles/:role_id', to: 'mailing_list_memberships#remove_role'
+        end
+      end
+      resources :mail_logs, only: [] do
+        member do
+          post :delivery_status
+          post :retry_delivery
+        end
+      end
       resources :encounter_types
       resources :encounter_type_facility_section_mappings do
         collection do
@@ -55,7 +96,12 @@ Rails.application.routes.draw do
         end
       end
       resources :test_panels
-      resources :test_results
+      resources :test_results do
+        collection do
+          get '/blood_packs' => 'test_results#blood_packs'
+          post '/blood_packs/authorize' => 'test_results#authorize_blood_packs'
+        end
+      end
       resources :facilities
       resources :facility_sections
       resources :statuses
@@ -191,6 +237,7 @@ Rails.application.routes.draw do
           get '/aggregate/culture/ast' => 'aggregate_report#ast'
           get '/aggregate/department' => 'aggregate_report#department_report'
           get '/aggregate/tb_tests' => 'aggregate_report#tb_tests'
+          get '/aggregate/printed_results' => 'aggregate_report#printed_results'
         end
       end
       resources :stock_units
@@ -242,6 +289,7 @@ Rails.application.routes.draw do
       resources :stock_reports do
         collection do
           get '/stock_movement' => 'stock_reports#stock_movement_report'
+          get '/lot_reconciliation' => 'stock_reports#lot_reconciliation_report'
         end
       end
       get '/check_for_new_test_catalog_version' => 'sync_test_catalog#check_new_test_catalog_version'

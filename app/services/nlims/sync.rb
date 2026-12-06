@@ -209,6 +209,8 @@ module Nlims
             {
               status: trail&.status&.name&.gsub('-', '_'),
               timestamp: trail&.created_date,
+              status_reason: trail&.status_reason&.description,
+              person_talked_to: trail&.person_talked_to,
               updated_by: {
                 first_name: person_creator&.first_name,
                 last_name: person_creator&.last_name,
@@ -396,6 +398,8 @@ module Nlims
           timestamp: st&.created_date,
           trail_uuid: st&.uuid,
           test_uuid: st&.test_uuid,
+          status_reason: st&.status_reason&.description,
+          person_talked_to: st&.person_talked_to,
           updated_by: {
             first_name: st.user&.person&.first_name,
             last_name: st.user&.person&.last_name,
@@ -422,6 +426,7 @@ module Nlims
           result: {
             value: results&.value,
             unit: test_indicator_test_type&.unit,
+            reference_range: reference_range(results, test_indicator_test_type, test_record, client),
             result_date: results&.created_date,
             platform: results&.machine_name,
             platformserial: ''
@@ -440,8 +445,58 @@ module Nlims
           nlims_code: test_record&.test_type&.nlims_code
         },
         test_results: test_results,
-        status_trail: status_trail
+        status_trail: status_trail,
+        remarks: Remark.where(tests_id: test_record.id).first&.value,
+        culture: culture_payload(test_record)
       }
+    end
+
+    # The range the patient report prints for this result: numeric indicators
+    # only, matched on the patient's sex and age like the report does.
+    def self.reference_range(test_result, test_indicator_test_type, test_record, person)
+      return nil unless test_indicator_test_type&.test_indicator_type.to_s.casecmp?('numeric')
+      return nil if person&.date_of_birth.blank?
+
+      age = [((Date.today - person.date_of_birth.to_date) / 365.25).floor, 1].max
+      sex = person.sex.to_s.upcase.start_with?('F') ? 'female' : 'male'
+      range = TestIndicatorRange.where(test_indicator_id: test_result.test_indicator_id,
+                                       test_type_id: test_record.test_type_id)
+                                .where('? BETWEEN min_age AND max_age', age)
+                                .where('LOWER(sex) IN (?)', [sex, 'both'])
+                                .first
+      return nil unless range
+
+      {
+        lower: range.lower_range&.to_f,
+        upper: range.upper_range&.to_f,
+        value: range.value.presence,
+        interpretation: range.interpretation.presence
+      }.compact
+    end
+
+    # Organisms grown and their antimicrobial susceptibility (AST). nil for
+    # tests that never had any; an empty list once everything was deleted, so
+    # NLIMS clears its copy.
+    def self.culture_payload(test_record)
+      return nil unless DrugSusceptibility.unscoped.exists?(test_id: test_record.id)
+
+      susceptibilities = DrugSusceptibility.includes(:organism, :drug).where(test_id: test_record.id)
+      organisms = susceptibilities.group_by(&:organism).map do |organism, rows|
+        {
+          name: organism&.name,
+          nlims_code: organism&.nlims_code,
+          drugs: rows.select(&:drug).map do |row|
+            {
+              name: row.drug.name,
+              nlims_code: row.drug.nlims_code,
+              zone: row.zone,
+              mic: row.mic,
+              interpretation: row.interpretation
+            }
+          end
+        }
+      end
+      { organisms: }
     end
 
     def self.order_payload(order, tests_to_include = nil)

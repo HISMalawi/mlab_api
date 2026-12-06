@@ -7,8 +7,9 @@ module Reports
     # module Rejected
     module Rejected
       class << self
-        def generate_report(from: nil, to: nil, department: nil)
+        def generate_report(from: nil, to: nil, department: nil, lab_location_id: nil)
           department_condition = department.present? ? "AND test_types.department_id = #{department}" : ''
+          department_condition += Reports::LabLocationFilter.condition(lab_location_id)
           query = build_query(from, to, department_condition)
           ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
           rejected_tests = ActiveRecord::Base.connection.execute(query)

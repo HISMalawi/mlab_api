@@ -6,24 +6,40 @@ module Reports
   module DailyReport
     # Module service for generating daily log reports
     module DailyLog
+      # Enough room for every "[indicator, result]" pair of a test
+      RESULTS_MAX_LEN = 16_777_216
+
       class << self
         def generate_report(report_type, options = {})
           case report_type
           when 'test_record'
             collection = query(options[:from], options[:to], options[:test_status], options[:department],
-                               options[:test_type], options[:min_age], options[:max_age], options[:wards])
+                               options[:test_type], options[:min_age], options[:max_age], options[:wards],
+                               options[:lab_location_id])
             test_record(options[:from], options[:to], options[:test_status], options[:department], options[:test_type],
                         collection)
           when 'patient_record'
             collection = query(options[:from], options[:to], options[:test_status], options[:department],
-                               options[:test_type], options[:min_age], options[:max_age], options[:wards])
+                               options[:test_type], options[:min_age], options[:max_age], options[:wards],
+                               options[:lab_location_id])
             patient_record(options[:from], options[:to], collection)
           else
             []
           end
         end
 
-        def query(from, to, test_status, department, test_type, min_age=nil, max_age=nil, wards=nil)
+        # Returns one row per test (ordered by test id) with its indicator results packed in `results_json`, a JSON
+        # array of [indicator name, result] pairs in test type indicator order.
+        #
+        # Joining test statuses, order statuses and test results directly multiplied every test into
+        # indicators x statuses x order statuses rows (e.g. ~144 rows per FBC test) that were then collapsed again in
+        # Ruby. The per-test values picked from those rows are computed here directly instead:
+        # - the test status is the earliest one matching the status filter,
+        # - the order status (receipt date, person talked to, rejection reason) is the order's earliest one,
+        # - result_date comes from the first indicator's first result.
+        # rubocop:disable Metrics/MethodLength
+        def query(from, to, test_status, department, test_type, min_age=nil, max_age=nil, wards=nil,
+                  lab_location_id=nil)
           from = from.present? ? from : Date.today
           to = to.present? ? to : Date.today
           test_status_ids = if test_status.present?
@@ -38,69 +54,93 @@ module Reports
           test_type_condition = test_type.present? ? " AND tt.id = '#{test_type}' " : ' '
           age_condition = max_age.present? ? " AND p.date_of_birth >= '#{max_age}' AND p.date_of_birth <= '#{min_age}'" : ' '
           facility_condition = wards.present? ? " AND e.facility_section_id IN #{wards}" : ' '
+          ActiveRecord::Base.connection.execute("SET SESSION group_concat_max_len = #{RESULTS_MAX_LEN}")
           Report.find_by_sql("
             SELECT
-                t.id AS test_id,
-                t.created_date AS test_created_date,
-                c.id AS patient_no,
-                tr.result_date,
-                e.id AS visit_no,
-                CONCAT(p.first_name, ' ', p.last_name) AS patient_name,
-                p.date_of_birth AS dob,
-                fs.name AS ward,
-                o.accession_number,
-                s.name AS specimen,
-                tt.name AS test_type,
-                ti.name AS test_indicator_name,
-                d.name AS department,
-                tr.value AS result,
-                ts.created_date AS test_status_created_date,
+                x.*,
+                (
+                  SELECT tr1.result_date
+                  FROM test_type_indicator_mappings ttim1
+                      JOIN test_indicators ti1 ON ti1.id = ttim1.test_indicators_id
+                      LEFT JOIN test_results tr1 ON tr1.test_id = x.test_id
+                        AND tr1.test_indicator_id = ti1.id AND tr1.voided = 0
+                  WHERE ttim1.test_types_id = x.test_type_id
+                  ORDER BY ttim1.id, tr1.id
+                  LIMIT 1
+                ) AS result_date,
+                (
+                  SELECT ts.created_date FROM test_statuses ts
+                  WHERE ts.test_id = x.test_id #{test_status_condition}
+                  ORDER BY ts.id
+                  LIMIT 1
+                ) AS test_status_created_date,
                 os.created_date AS order_status_created_date,
-                t.status_id AS test_status_id,
-                o.status_id AS order_status_id,
                 os.person_talked_to AS status_person_talked_to,
-                sr.description AS status_rejection_reason,
-                p.sex AS gender,
-                p.date_of_birth AS dob
-            FROM
-                tests t
-                    JOIN
-                orders o ON o.id = t.order_id
-                    JOIN
-                encounters e ON e.id = o.encounter_id
-                    JOIN
-                facility_sections fs ON fs.id = e.facility_section_id
-                    JOIN
-                clients c ON c.id = e.client_id
-                    JOIN
-                people p ON p.id = c.person_id
-                    JOIN
-                specimen s ON s.id = t.specimen_id
-                    JOIN
-                test_types tt ON tt.id = t.test_type_id
-                    JOIN
-                test_type_indicator_mappings ttim ON ttim.test_types_id = tt.id
-                    JOIN
-                test_indicators ti ON ti.id = ttim.test_indicators_id
-                    JOIN
-                departments d ON d.id = tt.department_id
-                    JOIN
-                test_statuses ts ON ts.test_id = t.id
-                    LEFT JOIN
-                order_statuses os ON os.order_id = o.id
-                    LEFT JOIN
-                status_reasons sr ON os.status_reason_id = sr.id
-                    LEFT JOIN
-                test_results tr ON tr.test_id = t.id
-                    AND tr.test_indicator_id = ti.id AND tr.voided = 0
+                sr.description AS status_rejection_reason
+            FROM (
+                SELECT
+                    t.id AS test_id,
+                    ANY_VALUE(t.test_type_id) AS test_type_id,
+                    ANY_VALUE(o.id) AS order_id,
+                    ANY_VALUE(t.created_date) AS test_created_date,
+                    ANY_VALUE(c.id) AS patient_no,
+                    ANY_VALUE(e.id) AS visit_no,
+                    ANY_VALUE(CONCAT(p.first_name, ' ', p.last_name)) AS patient_name,
+                    ANY_VALUE(p.date_of_birth) AS dob,
+                    ANY_VALUE(fs.name) AS ward,
+                    ANY_VALUE(o.accession_number) AS accession_number,
+                    ANY_VALUE(s.name) AS specimen,
+                    ANY_VALUE(tt.name) AS test_type,
+                    ANY_VALUE(d.name) AS department,
+                    CONCAT('[', GROUP_CONCAT(JSON_ARRAY(ti.name, tr.value) ORDER BY ttim.id, tr.id SEPARATOR ','), ']')
+                      AS results_json,
+                    ANY_VALUE(t.status_id) AS test_status_id,
+                    ANY_VALUE(o.status_id) AS order_status_id,
+                    ANY_VALUE(p.sex) AS gender
+                FROM
+                    tests t
+                        JOIN
+                    orders o ON o.id = t.order_id
+                        JOIN
+                    encounters e ON e.id = o.encounter_id
+                        JOIN
+                    facility_sections fs ON fs.id = e.facility_section_id
+                        JOIN
+                    clients c ON c.id = e.client_id
+                        JOIN
+                    people p ON p.id = c.person_id
+                        JOIN
+                    specimen s ON s.id = t.specimen_id
+                        JOIN
+                    test_types tt ON tt.id = t.test_type_id
+                        JOIN
+                    test_type_indicator_mappings ttim ON ttim.test_types_id = tt.id
+                        JOIN
+                    test_indicators ti ON ti.id = ttim.test_indicators_id
+                        JOIN
+                    departments d ON d.id = tt.department_id
+                        LEFT JOIN
+                    test_results tr ON tr.test_id = t.id
+                        AND tr.test_indicator_id = ti.id AND tr.voided = 0
                 WHERE t.created_date BETWEEN '#{from.to_date.beginning_of_day}' AND '#{to.to_date.end_of_day}'
-                #{test_status_condition}
-                #{depart_condition}
-                #{test_type_condition}
-                #{age_condition}
-                #{facility_condition}
+                    AND EXISTS (SELECT 1 FROM test_statuses ts WHERE ts.test_id = t.id #{test_status_condition})
+                    #{depart_condition}
+                    #{test_type_condition}
+                    #{age_condition}
+                    #{facility_condition}
+                    #{Reports::LabLocationFilter.condition(lab_location_id)}
+                GROUP BY t.id
+            ) x
+                LEFT JOIN
+            order_statuses os ON os.id = (
+              SELECT MIN(os1.id) FROM order_statuses os1 WHERE os1.order_id = x.order_id
+            )
+                LEFT JOIN
+            status_reasons sr ON os.status_reason_id = sr.id
+            ORDER BY x.test_id
           ")
         end
+        # rubocop:enable Metrics/MethodLength
 
         def test_record(from, to, _test_status, department, test_type, collection)
           data = serialize_test_record(collection)
@@ -124,48 +164,68 @@ module Reports
           }
         end
 
+        # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
         def serialize_test_record(collection)
-          unique_hashes = {}
-          collection.each do |hash|
-            test_id = hash[:test_id]
-            result_date = hash[:result_date].present? ? hash[:result_date] : ''
-            test_indicator_name = hash[:test_indicator_name]
-            performed_by = TestStatus.where(test_id:, status_id: 4)
-            authorized_by = TestStatus.where(test_id:, status_id: 5)
-            result = hash[:result].nil? ? '' : hash[:result]
-            if unique_hashes[test_id].nil?
-              unique_hashes[test_id] = {
-                test_id:,
-                patient_id: hash[:patient_no],
-                visit_no: hash[:visit_no],
-                patient_name: hash[:patient_name],
-                dob: hash[:dob],
-                ward: hash[:ward],
-                accession_number: hash[:accession_number],
-                specimen: hash[:specimen],
-                receipt_date: hash[:order_status_created_date],
-                test: hash[:test_type],
-                test_status: Status.find_by(id: hash[:test_status_id])&.name,
-                test_status_date: hash[:test_status_created_date],
-                order_status: Status.find_by(id: hash[:order_status_id])&.name,
-                department: hash[:department],
-                rejection_reason: hash[:status_rejection_reason],
-                person_talked_to: hash[:status_person_talked_to],
-                performed_by: performed_by.empty? ? '' : User.find(performed_by.first&.creator)&.person&.fullname,
-                completed_date: performed_by.empty? ? '' : performed_by.first&.created_date,
-                authorized_by: authorized_by.empty? ? '' : User.find(authorized_by.first&.creator)&.person&.fullname,
-                authorized_date: authorized_by.empty? ? '' : authorized_by.first&.created_date,
-                created_date: hash[:test_created_date],
-                tat: authorized_by.empty? ? 'N/A' : tat(hash[:test_created_date], authorized_by.first&.created_date),
-                remarks: '',
-                result_date:,
-                results: { test_indicator_name => result }
-              }
-            else
-              unique_hashes[test_id][:results][test_indicator_name] = result
-            end
+          test_ids = collection.map { |row| row[:test_id] }
+          performed = first_test_statuses(test_ids, 4)
+          authorized = first_test_statuses(test_ids, 5)
+          users = users_by_id((performed.values + authorized.values).map(&:creator))
+          statuses = Status.where(id: collection.flat_map { |row| [row[:test_status_id], row[:order_status_id]] }.uniq)
+                           .index_by(&:id)
+          collection.map do |hash|
+            performed_by = performed[hash[:test_id]]
+            authorized_by = authorized[hash[:test_id]]
+            {
+              test_id: hash[:test_id],
+              patient_id: hash[:patient_no],
+              visit_no: hash[:visit_no],
+              patient_name: hash[:patient_name],
+              dob: hash[:dob],
+              ward: hash[:ward],
+              accession_number: hash[:accession_number],
+              specimen: hash[:specimen],
+              receipt_date: hash[:order_status_created_date],
+              test: hash[:test_type],
+              test_status: statuses[hash[:test_status_id]]&.name,
+              test_status_date: hash[:test_status_created_date],
+              order_status: statuses[hash[:order_status_id]]&.name,
+              department: hash[:department],
+              rejection_reason: hash[:status_rejection_reason],
+              person_talked_to: hash[:status_person_talked_to],
+              performed_by: performed_by.nil? ? '' : fullname(users, performed_by.creator),
+              completed_date: performed_by.nil? ? '' : performed_by.created_date,
+              authorized_by: authorized_by.nil? ? '' : fullname(users, authorized_by.creator),
+              authorized_date: authorized_by.nil? ? '' : authorized_by.created_date,
+              created_date: hash[:test_created_date],
+              tat: authorized_by.nil? ? 'N/A' : tat(hash[:test_created_date], authorized_by.created_date),
+              remarks: '',
+              result_date: hash[:result_date].present? ? hash[:result_date] : '',
+              results: results(hash)
+            }
           end
-          unique_hashes.values
+        end
+        # rubocop:enable Metrics/MethodLength, Metrics/AbcSize
+
+        # { indicator name => result } in indicator order; a later result for the same indicator wins
+        def results(row)
+          JSON.parse(row[:results_json]).each_with_object({}) do |(indicator, value), results|
+            results[indicator] = value.nil? ? '' : value
+          end
+        end
+
+        # Earliest (lowest id) test status of each test with the given status, as `TestStatus.where(...).first` does
+        def first_test_statuses(test_ids, status_id)
+          test_ids.each_slice(5000).each_with_object({}) do |ids, first|
+            TestStatus.where(test_id: ids, status_id:).order(:id).each { |status| first[status.test_id] ||= status }
+          end
+        end
+
+        def users_by_id(user_ids)
+          User.includes(:person).where(id: user_ids.uniq).index_by(&:id)
+        end
+
+        def fullname(users, user_id)
+          (users[user_id] || User.find(user_id))&.person&.fullname
         end
 
         def tat(start_date, end_date)

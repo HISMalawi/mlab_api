@@ -1,7 +1,7 @@
 require 'csv'
 module WhonetService
   class WhoNet
-    def initialize(start_date, end_date)
+    def initialize(start_date, end_date, lab_location_id = nil)
       @start_date = start_date.to_date.beginning_of_day
       @end_date = end_date.to_date.end_of_day
       @site_origin = GlobalService.current_location.name
@@ -79,7 +79,7 @@ module WhonetService
           LEFT JOIN drugs d ON d.id = ds.drug_id
           LEFT JOIN test_statuses ts ON ts.test_id = t.id
         WHERE t.created_date BETWEEN '#{@start_date}' AND '#{@end_date}'
-            AND tt.id IN #{test_types_ids}
+            AND tt.id IN #{test_types_ids}#{Reports::LabLocationFilter.condition(lab_location_id)}
         GROUP BY t.id, ds.organism_id, p.first_name, p.last_name, p.sex, p.date_of_birth,
                   fs.name, o.accession_number, s.name, o.requested_by, ward_type, department ORDER BY date_registered
       ").as_json

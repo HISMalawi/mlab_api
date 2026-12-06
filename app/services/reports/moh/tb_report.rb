@@ -6,6 +6,8 @@ module Reports
   module Moh
     # TB MOH reports
     class TbReport < BaseReport
+      REPORT_NAME = 'tb-report'
+
       attr_reader :report, :report_indicator
       attr_accessor :year
 
@@ -16,10 +18,8 @@ module Reports
         initialize_report_counts
       end
 
-      def generate_report
-        data = Report.where(year:, name: 'tb-report').first&.data
-        return data if data.present?
-
+      # Builds the report from the current data; BaseReport#generate_report saves and reuses it
+      def build_report
         report_data = total_suspected_tb_samples + total_tb_tests_done + total_tb_micro_tests_done + total_1_plus + total_2_plus + total_3_plus +
                       total_follow_ups_2_3_months + total_negative_2_3_months + total_positive_2_3_months +
                       total_follow_ups_5_months + total_negative_5_months + total_positive_5_months +
@@ -42,7 +42,6 @@ module Reports
                       genexpert_stool_total_negative + genexpert_stool_total_positive
         data = update_report_counts(report_data)
         data = calculate_pickup_rate(data)
-        Report.find_or_create_by(name: 'tb-report', year:).update(data:)
         data
       end
 
@@ -171,7 +170,7 @@ module Reports
           WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB Tests'], ['NLIMS_TT_0010_MWI'])}
               AND YEAR(t.created_date) = #{year}
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -190,7 +189,7 @@ module Reports
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB Tests'], ['NLIMS_TT_0010_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -219,7 +218,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value NOT IN ('', '0')
               AND tr.value IS NOT NULL
           GROUP BY MONTHNAME(t.created_date)
@@ -250,7 +249,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value LIKE '1+%'
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -280,7 +279,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value LIKE '2+%'
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -310,7 +309,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value LIKE '3+%'
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -337,7 +336,7 @@ module Reports
               AND t2.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB Tests'], ['NLIMS_TT_0010_MWI'])}
               AND YEAR(t2.created_date) = #{year}
               AND t2.status_id IN (4, 5)
-              AND t2.voided = 0
+              AND t2.voided = 0#{location_condition('t2')}
               AND t1.voided = 0
               AND DATEDIFF(t2.created_date, t1.created_date) BETWEEN 60 AND 90
               AND t2.created_date > t1.created_date
@@ -372,7 +371,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t2.created_date) = #{year}
               AND t2.status_id IN (4, 5)
-              AND t2.voided = 0
+              AND t2.voided = 0#{location_condition('t2')}
               AND t1.voided = 0
               AND DATEDIFF(t2.created_date, t1.created_date) BETWEEN 60 AND 90
               AND t2.created_date > t1.created_date
@@ -408,7 +407,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t2.created_date) = #{year}
               AND t2.status_id IN (4, 5)
-              AND t2.voided = 0
+              AND t2.voided = 0#{location_condition('t2')}
               AND t1.voided = 0
               AND DATEDIFF(t2.created_date, t1.created_date) BETWEEN 60 AND 90
               AND t2.created_date > t1.created_date
@@ -438,7 +437,7 @@ module Reports
               AND t2.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB Tests'], ['NLIMS_TT_0010_MWI'])}
               AND YEAR(t2.created_date) = #{year}
               AND t2.status_id IN (4, 5)
-              AND t2.voided = 0
+              AND t2.voided = 0#{location_condition('t2')}
               AND t1.voided = 0
               AND DATEDIFF(t2.created_date, t1.created_date) >= 150
               AND t2.created_date > t1.created_date
@@ -473,7 +472,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t2.created_date) = #{year}
               AND t2.status_id IN (4, 5)
-              AND t2.voided = 0
+              AND t2.voided = 0#{location_condition('t2')}
               AND t1.voided = 0
               AND DATEDIFF(t2.created_date, t1.created_date) >= 150
               AND t2.created_date > t1.created_date
@@ -509,7 +508,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t2.created_date) = #{year}
               AND t2.status_id IN (4, 5)
-              AND t2.voided = 0
+              AND t2.voided = 0#{location_condition('t2')}
               AND t1.voided = 0
               AND DATEDIFF(t2.created_date, t1.created_date) >= 150
               AND t2.created_date > t1.created_date
@@ -539,7 +538,7 @@ module Reports
               AND t2.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB Tests'], ['NLIMS_TT_0010_MWI'])}
               AND YEAR(t2.created_date) = #{year}
               AND t2.status_id IN (4, 5)
-              AND t2.voided = 0
+              AND t2.voided = 0#{location_condition('t2')}
               AND t1.voided = 0
               AND DATEDIFF(t2.created_date, t1.created_date) BETWEEN 180 AND 210
               AND t2.created_date > t1.created_date
@@ -574,7 +573,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t2.created_date) = #{year}
               AND t2.status_id IN (4, 5)
-              AND t2.voided = 0
+              AND t2.voided = 0#{location_condition('t2')}
               AND t1.voided = 0
               AND DATEDIFF(t2.created_date, t1.created_date) BETWEEN 180 AND 210
               AND t2.created_date > t1.created_date
@@ -610,7 +609,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Smear Microscopy', 'Smear microscopy result'], ['NLIMS_TI_0201_MWI'])}
               AND YEAR(t2.created_date) = #{year}
               AND t2.status_id IN (4, 5)
-              AND t2.voided = 0
+              AND t2.voided = 0#{location_condition('t2')}
               AND t1.voided = 0
               AND DATEDIFF(t2.created_date, t1.created_date) BETWEEN 180 AND 210
               AND t2.created_date > t1.created_date
@@ -640,7 +639,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -670,7 +669,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'M'
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -701,7 +700,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'F'
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -732,7 +731,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND TIMESTAMPDIFF(YEAR, p.date_of_birth, t.created_date) <= 12
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -770,7 +769,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'M'
               AND tr.value LIKE '%Hospitalized%'
           GROUP BY MONTHNAME(t.created_date)
@@ -809,7 +808,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'M'
               AND tr.value LIKE '%Presumptive MDR%'
           GROUP BY MONTHNAME(t.created_date)
@@ -848,7 +847,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'M'
               AND tr.value LIKE '%PLHIV%'
           GROUP BY MONTHNAME(t.created_date)
@@ -887,7 +886,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'M'
               AND tr.value NOT LIKE '%Hospitalized%'
               AND tr.value NOT LIKE '%Presumptive MDR%'
@@ -928,7 +927,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'F'
               AND tr.value LIKE '%Hospitalized%'
           GROUP BY MONTHNAME(t.created_date)
@@ -967,7 +966,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'F'
               AND tr.value LIKE '%Presumptive MDR%'
           GROUP BY MONTHNAME(t.created_date)
@@ -1006,7 +1005,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'F'
               AND tr.value LIKE '%PLHIV%'
           GROUP BY MONTHNAME(t.created_date)
@@ -1045,7 +1044,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'F'
               AND tr.value NOT LIKE '%Hospitalized%'
               AND tr.value NOT LIKE '%Presumptive MDR%'
@@ -1086,7 +1085,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND TIMESTAMPDIFF(YEAR, p.date_of_birth, t.created_date) <= 12
               AND tr.value LIKE '%Hospitalized%'
           GROUP BY MONTHNAME(t.created_date)
@@ -1125,7 +1124,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND TIMESTAMPDIFF(YEAR, p.date_of_birth, t.created_date) <= 12
               AND tr.value LIKE '%Presumptive MDR%'
           GROUP BY MONTHNAME(t.created_date)
@@ -1164,7 +1163,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND TIMESTAMPDIFF(YEAR, p.date_of_birth, t.created_date) <= 12
               AND tr.value LIKE '%PLHIV%'
           GROUP BY MONTHNAME(t.created_date)
@@ -1203,7 +1202,7 @@ module Reports
               )
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND TIMESTAMPDIFF(YEAR, p.date_of_birth, t.created_date) <= 12
               AND tr.value NOT LIKE '%Hospitalized%'
               AND tr.value NOT LIKE '%Presumptive MDR%'
@@ -1233,7 +1232,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -1263,7 +1262,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'M'
               AND (tr.value LIKE '%Not Detected%' OR tr.value LIKE '%Negative%')
           GROUP BY MONTHNAME(t.created_date)
@@ -1295,7 +1294,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'F'
               AND (tr.value LIKE '%Not Detected%' OR tr.value LIKE '%Negative%')
           GROUP BY MONTHNAME(t.created_date)
@@ -1327,7 +1326,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND TIMESTAMPDIFF(YEAR, p.date_of_birth, t.created_date) <= 12
               AND (tr.value LIKE '%Not Detected%' OR tr.value LIKE '%Negative%')
           GROUP BY MONTHNAME(t.created_date)
@@ -1359,7 +1358,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'M'
               AND (tr.value LIKE '%Detected%' OR tr.value LIKE '%Positive%')
               AND tr.value NOT LIKE '%Not Detected%'
@@ -1392,7 +1391,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'F'
               AND (tr.value LIKE '%Detected%' OR tr.value LIKE '%Positive%')
               AND tr.value NOT LIKE '%Not Detected%'
@@ -1425,7 +1424,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND TIMESTAMPDIFF(YEAR, p.date_of_birth, t.created_date) <= 12
               AND (tr.value LIKE '%Detected%' OR tr.value LIKE '%Positive%')
               AND tr.value NOT LIKE '%Not Detected%'
@@ -1458,7 +1457,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert RIF Resistance'], ['NLIMS_TI_0203_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'M'
               AND (tr.value LIKE '%Detected%' OR tr.value LIKE '%Resistance%')
               AND tr.value NOT LIKE '%Not Detected%'
@@ -1491,7 +1490,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert RIF Resistance'], ['NLIMS_TI_0203_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND p.sex = 'F'
               AND (tr.value LIKE '%Detected%' OR tr.value LIKE '%Resistance%')
               AND tr.value NOT LIKE '%Not Detected%'
@@ -1524,7 +1523,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert RIF Resistance'], ['NLIMS_TI_0203_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND TIMESTAMPDIFF(YEAR, p.date_of_birth, t.created_date) <= 12
               AND (tr.value LIKE '%Detected%' OR tr.value LIKE '%Resistance%')
               AND tr.value NOT LIKE '%Not Detected%'
@@ -1553,7 +1552,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value LIKE '%Indeterminate%'
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -1580,7 +1579,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND tr.value LIKE '%Error%'
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -1607,7 +1606,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Gene Xpert MTB'], ['NLIMS_TI_0202_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND (tr.value LIKE '%No Result%' OR tr.value = '' OR tr.value IS NULL)
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -1634,7 +1633,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['MTB MDR'], ['NLIMS_TI_0622_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -1660,7 +1659,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['MTB MDR'], ['NLIMS_TI_0622_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND (tr.value LIKE '%Negative%' OR tr.value LIKE '%Not Detected%')
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -1687,7 +1686,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['MTB MDR'], ['NLIMS_TI_0622_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND (tr.value LIKE '%XDR detected%' OR tr.value LIKE '%Positive%' OR tr.value LIKE '%Detected%')
               AND tr.value NOT LIKE '%Not Detected%'
               AND tr.value NOT LIKE '%Negative%'
@@ -1716,7 +1715,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['MTB MDR'], ['NLIMS_TI_0622_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND (tr.value LIKE '%Resistance%' OR tr.value LIKE '%Detected%' OR tr.value LIKE '%Positive%')
               AND tr.value NOT LIKE '%Not%'
           GROUP BY MONTHNAME(t.created_date)
@@ -1744,7 +1743,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['INH Resistance'], ['NLIMS_TI_0620_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND (tr.value LIKE '%Resistance%' OR tr.value LIKE '%Detected%' OR tr.value LIKE '%Positive%')
               AND tr.value NOT LIKE '%Not%'
           GROUP BY MONTHNAME(t.created_date)
@@ -1772,7 +1771,7 @@ module Reports
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['FLQ Resistance'], ['NLIMS_TI_0619_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND (tr.value LIKE '%Resistance%' OR tr.value LIKE '%Detected%' OR tr.value LIKE '%Positive%')
               AND tr.value NOT LIKE '%Not%'
           GROUP BY MONTHNAME(t.created_date)
@@ -1801,7 +1800,7 @@ module Reports
               AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['Stool'], ['NLIMS_SP_0011_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
       end
@@ -1828,7 +1827,7 @@ module Reports
               AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['Stool'], ['NLIMS_SP_0011_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND (tr.value LIKE '%Not Detected%' OR tr.value LIKE '%Negative%')
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -1856,7 +1855,7 @@ module Reports
               AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['Stool'], ['NLIMS_SP_0011_MWI'])}
               AND YEAR(t.created_date) = #{year}
               AND t.status_id IN (4, 5)
-              AND t.voided = 0
+              AND t.voided = 0#{location_condition}
               AND (tr.value LIKE '%Detected%' OR tr.value LIKE '%Positive%')
               AND tr.value NOT LIKE '%Not Detected%'
           GROUP BY MONTHNAME(t.created_date)

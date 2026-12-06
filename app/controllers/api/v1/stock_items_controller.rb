@@ -18,12 +18,6 @@ module Api
       def create
         ActiveRecord::Base.transaction do
           @stock_item = StockItem.create!(stock_item_params)
-          Stock.create!(
-            stock_item_id: @stock_item.id,
-            stock_location_id: params.require(:stock_location_id),
-            quantity: 0,
-            minimum_order_level: params.require(:minimum_order_level)
-          )
         end
         render json: @stock_item, status: :created
       end

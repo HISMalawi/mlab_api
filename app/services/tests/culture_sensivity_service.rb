@@ -31,17 +31,30 @@ module Tests
         # is optional) that get_drug_susceptibility_test_results surfaces as an
         # organism with no drugs.
         if drugs.blank?
-          return [DrugSusceptibility.find_or_create_by(test_id:, organism_id:, drug_id: nil)]
+          result = [DrugSusceptibility.find_or_create_by(test_id:, organism_id:, drug_id: nil)]
+          queue_nlims_sync(test_id)
+          return result
         end
 
         # A real AST result supersedes any earlier growth-only placeholder.
         DrugSusceptibility.where(test_id:, organism_id:, drug_id: nil).find_each(&:destroy)
 
-        drugs.collect do |drug|
+        result = drugs.collect do |drug|
           d = DrugSusceptibility.find_or_create_by(test_id:, organism_id:, drug_id: drug[:drug_id])
           d.update!(zone: drug[:zone], interpretation: drug[:interpretation], mic: drug[:mic])
           d
         end
+        queue_nlims_sync(test_id)
+        result
+      end
+
+      # Organisms and AST travel with the test's NLIMS payload, so re-send the
+      # test whenever they change.
+      def queue_nlims_sync(test_id)
+        test = Test.find_by(id: test_id)
+        return unless test&.status
+
+        UnsyncOrder.create(test_or_order_id: test.id, data_not_synced: test.status, data_level: 'test', sync_status: 0)
       end
 
       def get_drug_susceptibility_test_results(test_id)
@@ -78,6 +91,7 @@ module Tests
         drug_suscep_test_results.each do |drug_suscep_test_result|
           drug_suscep_test_result.void('Deleted the test susceptibility results')
         end
+        queue_nlims_sync(params.require(:test_id))
       end
 
       def serialiaze_drug_suscep_test_results(results, culture_obs)

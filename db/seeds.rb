@@ -417,3 +417,16 @@ FacilitySection.all.each do |facility_section|
   puts "Fixing facility section #{facility_section.name}"
   facility_section.update!(name: facility_section.name.strip)
 end
+
+administrator = User.find_by!(username: 'administrator')
+
+MailingList.find_or_create_by!(
+  notification_key: 'expired_stock_write_off'
+) do |list|
+  list.name = 'Expired Stock Write-off Notifications'
+  list.creator = administrator.id
+  list.created_date = Time.current
+  list.updated_date = Time.current
+end
+
+

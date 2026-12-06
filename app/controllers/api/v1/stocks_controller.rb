@@ -9,11 +9,13 @@ module Api
       before_action :set_stock, only: %i[show update destroy]
 
       def index
-        stocks = if params[:search].blank?
-                   paginate(StockManagement::StockService.stock_list)
-                 else
-                   StockManagement::StockService.search_stock(params[:search])
-                 end
+        stocks = StockManagement::StockService.stock_list(
+          search: params[:search],
+          expired: params[:expired] == 'true',
+          sort_by: params[:sort_by],
+          sort_order: params[:sort_order]
+        )
+        stocks = paginate(stocks)
         render json: stocks
       end
 

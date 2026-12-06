@@ -48,7 +48,7 @@ module Reports
                      message: 'No "Blood Donor Test" test type is configured on this facility.' }
           end
 
-          rows = base_rows(test_type_ids, search, from, to, limit)
+          rows = base_rows(test_type_ids, search, from, to, limit, options[:lab_location_id])
           test_ids = rows.map { |r| r['test_id'] }
           client_ids = rows.map { |r| r['client_id'] }
 
@@ -100,7 +100,7 @@ module Reports
           TestType.where(id: ids).pluck(:name).uniq.join(', ')
         end
 
-        def base_rows(test_type_ids, search, from, to, limit)
+        def base_rows(test_type_ids, search, from, to, limit, lab_location_id = nil)
           date_condition = ''
           if from.present? && to.present?
             date_condition = " AND t.created_date BETWEEN #{quote(from.to_date.beginning_of_day)} " \
@@ -135,6 +135,7 @@ module Reports
                 AND tt.id IN (#{test_type_ids.join(',')})
                 #{date_condition}
                 #{search_condition}
+                #{Reports::LabLocationFilter.condition(lab_location_id)}
             ORDER BY t.created_date DESC
             LIMIT #{limit}
           SQL

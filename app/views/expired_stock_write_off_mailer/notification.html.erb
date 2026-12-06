@@ -1,0 +1,30 @@
+<h1>Expired Stock Written Off</h1>
+
+<p>
+  <%= @stock_transactions.count %> expired stock lot(s) were automatically written off.
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Stock ID</th>
+      <th>Stock Item</th>
+      <th>Lot</th>
+      <th>Batch</th>
+      <th>Expiry Date</th>
+      <th>Quantity Written Off</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @stock_transactions.each do |transaction| %>
+      <tr>
+        <td><%= transaction.stock_id %></td>
+        <td><%= transaction.stock.stock_item.name %></td>
+        <td><%= transaction.lot %></td>
+        <td><%= transaction.batch %></td>
+        <td><%= transaction.expiry_date.to_date %></td>
+        <td><%= transaction.remaining_balance %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
