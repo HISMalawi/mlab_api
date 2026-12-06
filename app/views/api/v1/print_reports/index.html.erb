@@ -328,6 +328,10 @@
                         <h3 class="font-bold">Laboratory Machine Used</h3>
                         <p>{{ getMachineName(test.indicators) }}</p>
                       </div>
+                      <div v-if="test.method_of_testing" class="mb-2">
+                        <h3 class="font-bold">Method Used</h3>
+                        <p>{{ test.method_of_testing }}</p>
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -610,8 +614,10 @@ const app = createApp({
       }
       return result;
     },
+    // The machine is the same for all the results of a test; the first indicator may have no result
     getMachineName(indicators) {
-      return indicators[0].result.machine_name;
+      const indicator = (indicators || []).find((item) => item && item.result && item.result.machine_name);
+      return indicator ? indicator.result.machine_name : "";
     },
     getCompletedTests(tests){
       const validStatuses = new Set(["completed", "verified", "test-rejected", "rejected"]);

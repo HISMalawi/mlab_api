@@ -20,6 +20,7 @@ module Api
         indicators = permitted[:test_indicators]
         remarks = permitted[:remarks]
         blood_packs = permitted[:blood_packs]
+        test_details = permitted.slice(:method_of_testing, :machine_name_source).to_h.symbolize_keys
         unless permitted.key?(:test_id) && (permitted.key?(:test_indicators) || blood_packs.present?)
           render json: { message: MessageService::MISSING_REQUIRED_PARAMETERS }, status: :bad_request and return
         end
@@ -28,11 +29,14 @@ module Api
         ActiveRecord::Base.transaction do
           # Adding blood packs to a verified cross-match never changes the verified test itself
           unless blood_packs.present? && Test.find(test_id).status == 'verified'
-            results = Tests::TestResultsService.save_results(test_id:, indicators: indicators || [], remarks:)
+            results = Tests::TestResultsService.save_results(test_id:, indicators: indicators || [], remarks:,
+                                                                **test_details)
           end
           # Extra blood packs (pints) entered on a cross-match become new cross-match tests on the same order
           Tests::BloodPackService.add_packs(Test.find(test_id), blood_packs)
         end
+        # Once saved, so the machine name and method entered are suggested for the test type straight away
+        Tests::EntrySuggestionsService.expire_for_test(test_id)
         render json: results
       rescue Tests::TestResultsService::UnknownIndicator => e
         render json: { message: e.message }, status: :bad_request
@@ -43,6 +47,11 @@ module Api
       # Other blood packs (cross-match tests) on the order of the given cross-match test
       def blood_packs
         render json: Tests::BloodPackService.other_packs(Test.find(params.require(:test_id)))
+      end
+
+      # Machine names and methods of testing entered before for a test type
+      def entry_suggestions
+        render json: Tests::EntrySuggestionsService.for_test_type(params.require(:test_type_id))
       end
 
       # Authorises all completed blood packs on the order of the given cross-match test
@@ -65,8 +74,9 @@ module Api
       private
 
       def test_result_params
-        params.permit(:test_id, :remarks, test_indicators: %i[indicator value machine_name save_as_option],
-                                          blood_packs: [{ test_indicators: %i[indicator value machine_name save_as_option] }])
+        params.permit(:test_id, :remarks, :method_of_testing, :machine_name_source,
+                      test_indicators: %i[indicator value machine_name save_as_option],
+                      blood_packs: [{ test_indicators: %i[indicator value machine_name save_as_option] }])
       end
 
       def void_previous_x_matches(test_indicator_id, value)
