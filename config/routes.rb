@@ -101,6 +101,7 @@ Rails.application.routes.draw do
       resources :test_results do
         collection do
           get '/blood_packs' => 'test_results#blood_packs'
+          get '/entry_suggestions' => 'test_results#entry_suggestions'
           post '/blood_packs/authorize' => 'test_results#authorize_blood_packs'
         end
       end

@@ -330,7 +330,7 @@ module Tests
                   SELECT
                     ti.id, ti.name, ttim.test_indicator_type, ti.nlims_code, ti.preferred_name,
                     ttim.unit, ti.description, tr.id AS result_id,
-                    tr.value, tr.result_date, tr.machine_name, ttim.test_types_id
+                    tr.value, tr.result_date, tr.machine_name, tr.machine_name_source, ttim.test_types_id
                   FROM test_indicators ti
                   INNER JOIN
                     test_type_indicator_mappings ttim ON ttim.test_indicators_id = ti.id AND ttim.voided = 0 AND (ttim.disabled IS NULL OR ttim.disabled = 0) AND ti.retired = 0
@@ -361,7 +361,8 @@ module Tests
           test_indicator['result_id'],
           test_indicator['value'],
           test_indicator['result_date'],
-          test_indicator['machine_name']
+          test_indicator['machine_name'],
+          test_indicator['machine_name_source']
         ),
         indicator_ranges: indicator_ranges(test_indicator, sex, dob)
       }
@@ -386,10 +387,10 @@ module Tests
       string.start_with?('*') ? string[1..] : string
     end
 
-    def result_seriliazer(id, value, result_date, machine_name)
+    def result_seriliazer(id, value, result_date, machine_name, machine_name_source = nil)
       return {} if id.nil?
 
-      { id:, value:, result_date:, machine_name: }
+      { id:, value:, result_date:, machine_name:, machine_name_source: }
     end
 
     def indicator_ranges(test_indicator, sex, dob)
