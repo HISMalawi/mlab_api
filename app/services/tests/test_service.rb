@@ -695,9 +695,20 @@ module Tests
         status: record['t_status'],
         order_status: record['o_status'],
         lab_location: LabLocation.where(id: record['lab_location_id']).first,
-        post_crossmatch_process: PostCrossmatchProcess.find_by(test_id: record['id'])
+        post_crossmatch_process: PostCrossmatchProcess.find_by(test_id: record['id']),
+        # ABO test whose results have to be entered before this cross-match's (see Tests::AboCrossMatchRule)
+        awaiting_abo_test_id: is_client_report ? nil : Tests::AboCrossMatchRule.awaiting_abo_id(record)
       }
       return json if is_test_list
+
+      unless is_client_report
+        abo_rule = Tests::AboCrossMatchRule
+        json[:abo_result] = abo_rule.abo_result_for(record)
+        # Warnings on result entry (never blocking): a pack that does not suit the patient's blood group, and an
+        # ABO grouping that differs from the order's earlier ABO result
+        json[:blood_compatibility] = Tests::BloodCompatibility.for_patient(abo_rule.patient_group_value(json[:abo_result]))
+        json[:previous_abo_result] = abo_rule.previous_abo_result_for(record)
+      end
 
       if %w[test-rejected rejected not-done voided].include?(record['t_status'].downcase)
         json[:rejection_reason] = rejection_reason(record['id'], record['order_id'])

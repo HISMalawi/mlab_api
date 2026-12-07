@@ -1,0 +1,60 @@
+# Which donor (pack) blood groups may be given to a patient, per blood product.
+#
+# Used only to WARN on the cross-match result page when the Pack ABO Group does not suit the patient's ABO And RhD
+# Blood Grouping result. Staff can always proceed.
+#
+# How to change it: edit this file and save. The next page load uses it (no restart needed).
+# - Blood groups are written A+, A-, B+, B-, AB+, AB-, O+, O- (results such as "A RhD Positive" are read as A+).
+# - "names" are the Product Type options of the cross-match (not case sensitive).
+# - "compatible" lists, for each PATIENT group, the PACK groups that may be given.
+# - "check: false" turns the warning off for that product.
+# - "default" is the rule for products not listed (or when no product type is selected yet).
+#
+# Please have these rules confirmed by the transfusion / blood bank lead before relying on them.
+
+products:
+  # Red cells: the donor's red cells must not carry an ABO or RhD antigen the patient lacks.
+  red_cells:
+    names: [Packed Red Cells]
+    compatible:
+      O-: [O-]
+      O+: [O+, O-]
+      A-: [A-, O-]
+      A+: [A+, A-, O+, O-]
+      B-: [B-, O-]
+      B+: [B+, B-, O+, O-]
+      AB-: [AB-, A-, B-, O-]
+      AB+: [AB+, AB-, A+, A-, B+, B-, O+, O-]
+
+  # Whole blood also carries donor plasma, so the same ABO group is given (RhD negative may go to RhD positive).
+  whole_blood:
+    names: [Whole Blood]
+    compatible:
+      O-: [O-]
+      O+: [O+, O-]
+      A-: [A-]
+      A+: [A+, A-]
+      B-: [B-]
+      B+: [B+, B-]
+      AB-: [AB-]
+      AB+: [AB+, AB-]
+
+  # Plasma products: the donor plasma must not carry antibodies against the patient's red cells (RhD does not matter).
+  plasma:
+    names: [FFPs, Cryoprecipitate]
+    compatible:
+      O-: [O+, O-, A+, A-, B+, B-, AB+, AB-]
+      O+: [O+, O-, A+, A-, B+, B-, AB+, AB-]
+      A-: [A+, A-, AB+, AB-]
+      A+: [A+, A-, AB+, AB-]
+      B-: [B+, B-, AB+, AB-]
+      B+: [B+, B-, AB+, AB-]
+      AB-: [AB+, AB-]
+      AB+: [AB+, AB-]
+
+  # ABO-identical platelets are preferred, but non-identical platelets are routinely given: no warning.
+  platelets:
+    names: [Platelets]
+    check: false
+
+default: red_cells

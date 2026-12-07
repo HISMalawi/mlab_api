@@ -90,6 +90,8 @@ Rails.application.routes.draw do
       resources :privileges
       resources :drugs
       resources :lab_locations
+      get '/lab_location_preferences' => 'lab_location_preferences#index'
+      put '/lab_location_preferences' => 'lab_location_preferences#update'
       resources :organisms do
         collection do
           get '/get_organisms_based_test_type' => 'organisms#get_organisms_based_test_type'

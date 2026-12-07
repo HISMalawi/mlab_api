@@ -24,6 +24,13 @@ module Api
           render json: { message: MessageService::MISSING_REQUIRED_PARAMETERS }, status: :bad_request and return
         end
 
+        # Where the lab requires it, a cross-match waits for the ABO results of its order
+        awaiting_abo = Tests::AboCrossMatchRule.awaiting_abo(Test.find_by(id: test_id))
+        if awaiting_abo
+          render json: { error: Tests::AboCrossMatchRule::MESSAGE, abo_test_id: awaiting_abo.id },
+                 status: :unprocessable_entity and return
+        end
+
         results = []
         ActiveRecord::Base.transaction do
           # Adding blood packs to a verified cross-match never changes the verified test itself
