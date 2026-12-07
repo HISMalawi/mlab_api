@@ -176,7 +176,7 @@ module PrintoutService
 
     def print_patient_report(uploaded_file, printer_name, directory_name, order_ids)
       print_job = a4_printing(uploaded_file, printer_name, directory_name)
-      tracking_a4_print_count(order_ids) if print_job
+      tracking_a4_print_count(order_ids, printer_name) if print_job
       print_job
     end
 
@@ -198,18 +198,35 @@ module PrintoutService
       print_job
     end
 
-    def tracking_a4_print_count(order_ids)
-      track_order_prints(order_ids)
+    def tracking_a4_print_count(order_ids, printer_name = nil)
+      track_order_prints(order_ids, printer_name)
     end
 
-    # Records that the results of these orders were printed (A4 patient report or small zebra label); the printed
-    # results report uses these trails to tell collected results from uncollected ones.
-    def track_order_prints(order_ids)
+    # Records that the results of these orders were printed (A4 patient report, thermal receipt or small zebra label),
+    # by whom (creator), when and on which printer (none for downloaded zebra labels). The printed results report uses
+    # these trails to tell collected results from uncollected ones.
+    def track_order_prints(order_ids, printer_name = nil)
       return unless order_ids.is_a?(Array)
 
       order_ids.each do |order_id|
-        ClientOrderPrintTrail.create!(order_id:)
+        ClientOrderPrintTrail.create!(order_id:, printer_name:)
       end
+    end
+
+    # The printers the user last printed patient reports on: the type printed on last, and the last printer of each type
+    def last_used_printers(user)
+      trails = ClientOrderPrintTrail.where(creator: user&.id)
+                                    .joins('INNER JOIN printers ON printers.name = client_order_print_trails.printer_name ' \
+                                           'AND printers.voided = 0')
+                                    .order(id: :desc)
+      last_of_type = lambda do |type|
+        trails.where(printers: { printer_type: type }).pick('client_order_print_trails.printer_name')
+      end
+      {
+        printer_type: trails.pick('printers.printer_type'),
+        a4: last_of_type.call('a4'),
+        thermal: last_of_type.call('thermal')
+      }
     end
 
     def oerr_printout(s, person, order)

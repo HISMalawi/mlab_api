@@ -15,6 +15,8 @@ module Api
           facility: GlobalService.current_location,
           use_full_name: GlobalService.full_name_display?
         }
+        # thermal: the 80mm receipt layout printed on thermal printers, from the same data and logic as A4
+        @layout = params[:layout] == 'thermal' ? 'thermal' : 'a4'
       end
 
       def stock_order
