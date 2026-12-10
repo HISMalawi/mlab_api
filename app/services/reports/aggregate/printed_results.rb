@@ -51,7 +51,7 @@ module Reports
 
       # rubocop:disable Metrics/MethodLength
       def query(from, to, group_by, lab_location_id, department_id, test_type_ids)
-        completed, verified = status_ids
+        completed, verified, issued = status_ids
         columns = GROUP_COLUMNS[group_by]
         ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 16777216')
         Report.find_by_sql(<<~SQL)
@@ -67,7 +67,7 @@ module Reports
                   t.id AS test_id,
                   #{columns.map { |column| "#{COLUMN_SQL[column]} AS #{alias_for(column)}" }.join(', ')},
                   CASE
-                    WHEN t.status_id = #{verified} AND EXISTS (
+                    WHEN t.status_id IN (#{verified}, #{issued}) AND EXISTS (
                       SELECT 1 FROM client_order_print_trails p
                       WHERE p.order_id = t.order_id AND p.voided = 0
                         AND p.created_date >= (
@@ -84,7 +84,7 @@ module Reports
                   INNER JOIN test_types tt ON tt.id = t.test_type_id
                   INNER JOIN departments d ON d.id = tt.department_id
               WHERE t.voided = 0
-                  AND t.status_id IN (#{completed}, #{verified})
+                  AND t.status_id IN (#{completed}, #{verified}, #{issued})
                   AND t.created_date BETWEEN #{quote(from.to_date.beginning_of_day)} AND #{quote(to.to_date.end_of_day)}
                   #{"AND tt.department_id = #{department_id.to_i}" if department_id}
                   #{"AND t.test_type_id IN (#{test_type_ids.join(', ')})" if test_type_ids}
@@ -101,8 +101,9 @@ module Reports
       end
 
       def status_ids
-        ids = Status.where(name: %w[completed verified]).pluck(:name, :id).to_h
-        [ids.fetch('completed'), ids.fetch('verified')]
+        ids = Status.where(name: %w[completed verified issued]).pluck(:name, :id).to_h
+        # An issued cross-match is a verified one whose blood was collected
+        [ids.fetch('completed'), ids.fetch('verified'), ids.fetch('issued', ids.fetch('verified'))]
       end
 
       # The chosen test and its lab-specific versions (same NLIMS code), or nil for every test

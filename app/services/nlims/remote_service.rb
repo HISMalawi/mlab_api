@@ -206,9 +206,24 @@ module Nlims
         accession_number: OrderService.generate_accession_number,
         tracking_number: order_data[:tracking_number] || order_data['tracking_number'],
         requested_by: order_data[:requested_by] || order_data['requested_by'],
-        sample_collected_time: order_data[:date_created] || order_data['date_created'],
-        collected_by: extract_drawn_by_name(order_data[:drawn_by] || order_data['drawn_by'])
+        sample_collected_time: sample_collection(order_data)&.dig('timestamp') || order_data[:date_created] ||
+                               order_data['date_created'],
+        collected_by: collector_name(order_data)
       )
+    end
+
+    # When and by whom the sample was collected, as the EMR recorded it (MaHIS: when the order's label was printed);
+    # orders without that entry keep the order's date and drawn_by.
+    def sample_collection(order_data)
+      Array.wrap(order_data[:status_trail] || order_data['status_trail'])
+           .map { |entry| (entry.respond_to?(:to_unsafe_h) ? entry.to_unsafe_h : entry.to_h).with_indifferent_access }
+           .find { |entry| entry[:status].to_s.casecmp?('specimen_collected') }
+    end
+
+    def collector_name(order_data)
+      by = sample_collection(order_data)&.dig('updated_by') || {}
+      name = [by['first_name'], by['last_name']].compact_blank.join(' ')
+      name.presence || extract_drawn_by_name(order_data[:drawn_by] || order_data['drawn_by'])
     end
 
     def priority(prior)

@@ -234,7 +234,7 @@ module PrintoutService
                                                                              order.tests.first.specimen.preferred_name)}\"\n"
       s += "A30,900,0,4,1,1,N,\"Priority : #{order.priority.name}\"\n"
       s += "A30,950,0,1,1,1,N,\"--------------------------------------------------------\"\n"
-      s += "A30,1000,0,1,2,2,N,\"CLINICAL HISTORY\"\n"
+      s += "A30,1000,0,1,2,2,N,\"CLINICAL INFORMATION\"\n"
       s += "A30,1050,0,4,1,1,N,\"#{order.encounter.client_history}\"\n"
       s += "A30,1100,0,1,1,1,N,\"--------------------------------------------------------\"\n"
       s += "A30,1150,0,1,2,2,N,\"Tests\"\n"

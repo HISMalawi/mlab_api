@@ -14,7 +14,7 @@ module Tests
     COPIED_STATUSES = %w[started completed].freeze
     # Packs can be added while the cross-match is in progress or once it is verified (rejected, voided or not done
     # cross-matches cannot get packs)
-    ALLOWED_STATUSES = %w[pending started completed verified].freeze
+    ALLOWED_STATUSES = %w[pending started completed verified issued].freeze
 
     # Raised when packs cannot be added to the test
     class NotAllowed < StandardError; end
