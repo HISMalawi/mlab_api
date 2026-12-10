@@ -44,6 +44,13 @@ class Api::V1::PrintoutController < ApplicationController
     encounter_id = params[:encounter_id]
     directory_name = 'patient_reports'
     preview_page_url = "http://#{request.host}:#{request.port}/api/v1/print_reports?from=&to=&client_id=#{client_id}&order_ids=#{JSON.parse(order_ids)}&encounter_id=#{encounter_id}"
+    if Printer.find_by(name: printer_name)&.thermal?
+      # Same report in its 80mm receipt layout
+      printed = ThermalPrintService.print_report("#{preview_page_url}&layout=thermal", printer_name,
+                                                 printed_order_ids(order_ids, encounter_id))
+      return render json: { printed: }
+    end
+
     grover = Grover.new(preview_page_url,
                         display_header_footer: true,
                         footer_template: "<div class='text right' style='align: center; margin-left: 50%'>Page <span class='pageNumber'>
@@ -73,5 +80,14 @@ class Api::V1::PrintoutController < ApplicationController
     directory_name = 'general_reports'
     printed = PrintoutService.print_general_report(uploaded_file, printer_name, directory_name)
     render json: { printed: }
+  end
+
+  private
+
+  # The orders whose results are printed: every order of the visit when printing for the encounter
+  def printed_order_ids(order_ids, encounter_id)
+    return Order.where(encounter_id:).pluck(:id) if encounter_id.present?
+
+    order_ids.is_a?(String) ? JSON.parse(order_ids) : order_ids
   end
 end

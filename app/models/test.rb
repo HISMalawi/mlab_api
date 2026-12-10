@@ -63,7 +63,7 @@ class Test < VoidableRecord
   def results(indicator_id)
     TestResult.where(test_id: id,
                      test_indicator_id: indicator_id)&.last&.as_json(only: %i[id value result_date
-                                                                              machine_name])
+                                                                              machine_name machine_name_source])
   end
 
   def indicator_ranges(indicator_id)

@@ -90,6 +90,8 @@ Rails.application.routes.draw do
       resources :privileges
       resources :drugs
       resources :lab_locations
+      get '/lab_location_preferences' => 'lab_location_preferences#index'
+      put '/lab_location_preferences' => 'lab_location_preferences#update'
       resources :organisms do
         collection do
           get '/get_organisms_based_test_type' => 'organisms#get_organisms_based_test_type'
@@ -99,6 +101,7 @@ Rails.application.routes.draw do
       resources :test_results do
         collection do
           get '/blood_packs' => 'test_results#blood_packs'
+          get '/entry_suggestions' => 'test_results#entry_suggestions'
           post '/blood_packs/authorize' => 'test_results#authorize_blood_packs'
         end
       end
@@ -197,7 +200,11 @@ Rails.application.routes.draw do
           get '/get_drug_susceptibility_test_results' => 'culture_observations#get_drug_susceptibility_test_results'
         end
       end
-      resources :printers
+      resources :printers do
+        collection do
+          get '/last_used' => 'printers#last_used'
+        end
+      end
       resources :moh_reports do
         collection do
           get '/report_indicators' => 'moh_reports#report_indicators'
