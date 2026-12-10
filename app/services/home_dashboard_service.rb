@@ -144,10 +144,15 @@ module HomeDashboardService
       ")
       result_hash = { 'verified' => 0, 'started' => 0, 'pending' => 0, 'rejected' => 0, 'voided' => 0,
                       'completed' => 0 }
+      issued = 0
       statuses_count.each do |entry|
         status_name = entry['name'].downcase == 'test-rejected' ? 'rejected' : entry['name']
+        # An issued cross-match was verified before its blood was issued, so it counts as verified
+        next issued += entry['count'].to_i if status_name == 'issued'
+
         result_hash[status_name] = entry['count']
       end
+      result_hash['verified'] = result_hash['verified'].to_i + issued
       result_hash
     end
 

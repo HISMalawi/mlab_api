@@ -406,7 +406,7 @@ module Nlims
             id: st.user&.id,
             phone_number: nil
           }
-        }
+        }.merge(blood_issue_details(st))
       end
 
       test_results = test_results.map do |results|
@@ -449,6 +449,16 @@ module Nlims
         remarks: Remark.where(tests_id: test_record.id).first&.value,
         culture: culture_payload(test_record)
       }
+    end
+
+    # Who collected the blood of an issued cross-match and when; the issuer is the status' updated_by
+    def self.blood_issue_details(test_status)
+      return {} unless test_status&.status&.name == 'issued'
+
+      process = PostCrossmatchProcess.find_by(test_id: test_status.test_id)
+      return {} if process.nil?
+
+      { collected_by: process.collected_by, collection_time: process.collection_date }
     end
 
     # The range the patient report prints for this result: numeric indicators

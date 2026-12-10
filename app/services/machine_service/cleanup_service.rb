@@ -10,7 +10,7 @@ module MachineService
   #   stale       - any row more than 90 days old, even for a test that was never finished
   # Results for open tests younger than 90 days are kept, so a verifier can still fetch them.
   class CleanupService
-    FINISHED_STATUSES = %w[verified voided not-done test-rejected specimen-rejected].freeze
+    FINISHED_STATUSES = %w[verified issued voided not-done test-rejected specimen-rejected].freeze
     FINISHED_AFTER = 7.days
     NOT_ORDERED_AFTER = 30.days
     STALE_AFTER = 90.days
