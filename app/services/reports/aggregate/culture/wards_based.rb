@@ -37,7 +37,7 @@ module Reports
                     INNER JOIN
                 encounter_types et ON et.id = e.encounter_type_id
                 WHERE tt.id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
-                  AND t.status_id IN (4,5)
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND tr.value NOT IN ('0', '')
                   AND YEAR(t.created_date) =  #{year} AND month(t.created_date) = #{month}#{Reports::LabLocationFilter.condition(lab_location_id)}
                   GROUP BY  ward, encounter

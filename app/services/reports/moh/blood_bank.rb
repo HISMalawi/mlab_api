@@ -75,7 +75,7 @@ module Reports
               test_statuses ts ON ts.test_id = t.id
                         WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['ABO Blood Grouping', 'ABO And RhD Blood Grouping'], ['NLIMS_TT_0029_MWI'])}
-                  AND YEAR(t.created_date) = #{year}
+                  AND #{year_range('t.created_date')}
                   AND ts.status_id IN (4 , 5)
                   AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
@@ -95,7 +95,7 @@ module Reports
               test_statuses ts ON ts.test_id = t.id
                         WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
-                  AND YEAR(t.created_date) = #{year}
+                  AND #{year_range('t.created_date')}
                   AND ts.status_id IN (4 , 5)
                   AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
@@ -120,7 +120,7 @@ module Reports
               test_statuses ts ON ts.test_id = t.id
                         WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
-                  AND YEAR(t.created_date) = #{year}
+                  AND #{year_range('t.created_date')}
                   AND ts.status_id IN (4 , 5)
                   AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
@@ -145,7 +145,7 @@ module Reports
               test_statuses ts ON ts.test_id = t.id
                         WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
-                  AND YEAR(t.created_date) = #{year}
+                  AND #{year_range('t.created_date')}
                   AND ts.status_id IN (4 , 5)
                   AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
@@ -170,7 +170,7 @@ module Reports
               test_statuses ts ON ts.test_id = t.id
                         WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
-                  AND YEAR(t.created_date) = #{year}
+                  AND #{year_range('t.created_date')}
                   AND ts.status_id IN (4 , 5)
                   AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
@@ -178,109 +178,11 @@ module Reports
       end
 
       def patient_with_hb_less_equal_6_transfused
-        ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
-        Report.find_by_sql <<~SQL
-          SELECT
-            MONTHNAME(ot.created_date) AS month,
-            COUNT(DISTINCT ot.id) AS total,
-            'X-matches done on patients with Hb ≤ 6.0g/dl' AS indicator,
-            GROUP_CONCAT(DISTINCT ot.id) AS associated_ids
-          FROM
-              tests ot
-                INNER JOIN
-              test_type_indicator_mappings ottim ON ottim.test_types_id = ot.test_type_id
-                  INNER  JOIN
-              test_indicators oti ON oti.id = ottim.test_indicators_id
-                  INNER JOIN
-              orders oo ON oo.id = ot.order_id
-                  INNER JOIN
-              encounters oe ON oe.id = oo.encounter_id
-          WHERE
-              oe.client_id IN (SELECT DISTINCT
-                      e.client_id
-                  FROM
-                      tests t
-                          INNER JOIN
-                      test_type_indicator_mappings ttim ON ttim.test_types_id = t.test_type_id
-                          INNER  JOIN
-                      test_indicators ti ON ti.id = ttim.test_indicators_id
-                          INNER JOIN
-                      orders o ON o.id = t.order_id
-                          INNER JOIN
-                      encounters e ON e.id = o.encounter_id
-                          INNER JOIN
-                      test_results tr ON tr.test_indicator_id = ti.id
-                          AND tr.test_id = t.id
-                          AND tr.voided = 0
-                  WHERE
-                      t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Haemoglobin', 'FBC', 'Full Blood Count'], %w[NLIMS_TT_0035_MWI NLIMS_TT_0105_MWI])}
-                          AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Haemoglobin'], %w[NLIMS_TT_0105_MWI])}
-                          AND YEAR(t.created_date) = #{year}
-                          AND t.status_id IN (4 , 5)
-                          AND t.voided = 0
-                          AND tr.value <= 6
-                          AND tr.value <> ''
-                          AND tr.value IS NOT NULL)
-                  AND ot.voided = 0#{location_condition('ot')}
-                  AND ot.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
-                  AND oti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Pack ABO Group'], %w[NLIMS_TI_0127_MWI])}
-                  AND ot.status_id IN (4 , 5)
-                  AND YEAR(ot.created_date) = #{year}
-          GROUP BY MONTHNAME(ot.created_date)
-        SQL
+        patients_transfused_by_hb('<= 6', 'X-matches done on patients with Hb ≤ 6.0g/dl', hb_in_year: true)
       end
 
       def patient_with_hb_greater_6_transfused
-        ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
-        Report.find_by_sql <<~SQL
-          SELECT
-            MONTHNAME(ot.created_date) AS month,
-            COUNT(DISTINCT ot.id) AS total,
-            'X-matches done on patients with Hb > 6.0 g/dl' AS indicator,
-            GROUP_CONCAT(DISTINCT ot.id) AS associated_ids
-          FROM
-              tests ot
-                  INNER JOIN
-              test_type_indicator_mappings ottim ON ottim.test_types_id = ot.test_type_id
-                  INNER  JOIN
-              test_indicators oti ON oti.id = ottim.test_indicators_id
-                  INNER JOIN
-              orders oo ON oo.id = ot.order_id
-                  INNER JOIN
-              encounters oe ON oe.id = oo.encounter_id
-          WHERE
-              oe.client_id IN (SELECT DISTINCT
-                      e.client_id
-                  FROM
-                      tests t
-                          INNER JOIN
-                      test_type_indicator_mappings ttim ON ttim.test_types_id = t.test_type_id
-                          INNER  JOIN
-                      test_indicators ti ON ti.id = ttim.test_indicators_id
-                          INNER JOIN
-                      orders o ON o.id = t.order_id
-                          INNER JOIN
-                      encounters e ON e.id = o.encounter_id
-                          INNER JOIN
-                      test_results tr ON tr.test_indicator_id = ti.id
-                          AND tr.test_id = t.id
-                          AND tr.voided = 0
-                  WHERE
-                      t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Haemoglobin', 'FBC', 'Full Blood Count'], %w[NLIMS_TT_0035_MWI NLIMS_TT_0105_MWI])}
-                          AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Haemoglobin'], %w[NLIMS_TT_0105_MWI])}
-                          AND YEAR(t.created_date) = #{year}
-                          AND t.status_id IN (4 , 5)
-                          AND t.voided = 0
-                          AND tr.value > 6
-                          AND tr.value <> ''
-                          AND tr.value IS NOT NULL)
-                  AND ot.voided = 0#{location_condition('ot')}
-                  AND ot.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
-                  AND oti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Pack ABO Group'], %w[NLIMS_TI_0127_MWI])}
-                  AND ot.status_id IN (4 , 5)
-                  AND YEAR(ot.created_date) = #{year}
-          GROUP BY MONTHNAME(ot.created_date)
-        SQL
+        patients_transfused_by_hb('> 6', 'X-matches done on patients with Hb > 6.0 g/dl', hb_in_year: true)
       end
 
       def product_results
@@ -311,8 +213,8 @@ module Reports
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Product Type'], %w[NLIMS_TI_0128_MWI])}
-              AND YEAR(t.created_date) =  #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value IS NOT NULL

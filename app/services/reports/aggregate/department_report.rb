@@ -32,7 +32,7 @@ module Reports
                     JOIN
                 facility_sections fs ON fs.id = e.facility_section_id
             WHERE
-                  t.status_id IN (4,5)
+                  t.status_id IN #{Reports::TestStatusFilter.done_ids}
                     AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'#{location_condition}
             GROUP BY test_type , ward , MONTHNAME(t.created_date)
         SQL
@@ -111,7 +111,7 @@ module Reports
               test_results tr ON tr.test_id = t.id
                   AND ti.id = tr.test_indicator_id AND tr.voided = 0
           WHERE
-              t.status_id IN (4 , 5)
+              t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND tr.value IN ('Whole Blood' , 'Packed Red Cells',
                   'Platelets',
                   'FFPs',
@@ -161,7 +161,7 @@ module Reports
               test_results tr ON tr.test_id = t.id
                   AND ti.id = tr.test_indicator_id AND tr.voided = 0
           WHERE
-              t.status_id IN (4 , 5)
+              t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND tr.value NOT IN ('', '0') AND tr.value IS NOT NULL
                   AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'#{location_condition}
           GROUP BY test_indicator_name,ward, critical_value_level;

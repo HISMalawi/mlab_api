@@ -83,8 +83,8 @@ module Reports
               tests t
           WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Syphilis Test'], ['NLIMS_TT_0019_MWI'])}
-                  AND YEAR(t.created_date) = #{year}
-                  AND t.status_id IN (4 , 5)
+                  AND #{year_range('t.created_date')}
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -114,8 +114,8 @@ module Reports
                     ['RPR', 'VDRL', 'TPHA', 'Rapid Plasma Reagin', 'Venereal Disease Research Laboratory', 'Treponema Pallidum Haemagglutination'],
                     %w[NLIMS_TT_0251_MWI NLIMS_TT_0127_MWI NLIMS_TI_0593_MWI]
                   )}
-                  AND YEAR(t.created_date) = #{year}
-                  AND t.status_id IN (4 , 5)
+                  AND #{year_range('t.created_date')}
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND t.voided = 0#{location_condition}
                   AND tr.value <> ''
                   AND tr.value = 'REACTIVE'
@@ -140,8 +140,8 @@ module Reports
                   IN #{report_utils.facility_section_ids('Antenatal')}
           WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Syphilis Test'], ['NLIMS_TT_0019_MWI'])}
-                AND YEAR(t.created_date) = #{year}
-                AND t.status_id IN (4 , 5)
+                AND #{year_range('t.created_date')}
+                AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                 AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -176,8 +176,8 @@ module Reports
                   ['RPR', 'VDRL', 'TPHA', 'Rapid Plasma Reagin', 'Venereal Disease Research Laboratory', 'Treponema Pallidum Haemagglutination'],
                   %w[NLIMS_TT_0251_MWI NLIMS_TT_0127_MWI NLIMS_TI_0593_MWI]
                 )}
-                AND YEAR(t.created_date) = #{year}
-                AND t.status_id IN (4 , 5)
+                AND #{year_range('t.created_date')}
+                AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                 AND t.voided = 0#{location_condition}
                 AND tr.value <> ''
                 AND tr.value = 'REACTIVE'
@@ -197,8 +197,8 @@ module Reports
               tests t
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Hepatitis B', 'Hepatitis B Test'], %w[NLIMS_TT_0020_MWI])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -224,8 +224,8 @@ module Reports
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Hepatitis B', 'Hepatitis B Test'], %w[NLIMS_TT_0020_MWI])}
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Hepatitis B'], ['NLIMS_TI_0115_MWI'])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value = 'Positive'
@@ -245,8 +245,8 @@ module Reports
               tests t
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Hepatitis C', 'Hepatitis C Test'], %w[NLIMS_TT_0021_MWI])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -272,8 +272,8 @@ module Reports
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Hepatitis C', 'Hepatitis C Test'], %w[NLIMS_TT_0021_MWI])}
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Hepatitis C'], ['NLIMS_TI_0116_MWI'])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value = 'Positive'
@@ -293,8 +293,8 @@ module Reports
               tests t
           WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Pregnancy Test'], ['NLIMS_TT_0044_MWI'])}
-                  AND YEAR(t.created_date) = #{year}
-                  AND t.status_id IN (4 , 5)
+                  AND #{year_range('t.created_date')}
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -320,8 +320,8 @@ module Reports
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Pregnancy Test'], ['NLIMS_TT_0044_MWI'])}
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Pregnancy Test'], ['NLIMS_TT_0044_MWI'])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value = 'Positive'
@@ -341,8 +341,8 @@ module Reports
               tests t
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['HIV', 'HIV Nucleic Acid Test', 'Rapid HIV Test'], %w[NLIMS_TT_0116_MWI NLIMS_TT_0306_MWI])}
-            AND YEAR(t.created_date) = #{year}
-            AND t.status_id IN (4 , 5)
+            AND #{year_range('t.created_date')}
+            AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
             AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -367,8 +367,8 @@ module Reports
               AND tr.voided = 0
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['HIV', 'HIV Nucleic Acid Test', 'Rapid HIV Test'], %w[NLIMS_TT_0116_MWI NLIMS_TT_0306_MWI])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value IN ('Positive', 'Reactive')
@@ -388,8 +388,8 @@ module Reports
               tests t
           WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Prostate Ag Test', 'Prostate-Specific Antigen'], ['NLIMS_TT_0087_MWI'])}
-                  AND YEAR(t.created_date) = #{year}
-                  AND t.status_id IN (4 , 5)
+                  AND #{year_range('t.created_date')}
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -414,8 +414,8 @@ module Reports
               AND tr.voided = 0
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Prostate Ag Test', 'Prostate-Specific Antigen'], ['NLIMS_TT_0087_MWI'])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value > 4
@@ -435,8 +435,8 @@ module Reports
               tests t
           WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['SARS COV-2 Rapid Antigen'], ['NLIMS_TT_0102_MWI'])}
-                  AND YEAR(t.created_date) = #{year}
-                  AND t.status_id IN (4 , 5)
+                  AND #{year_range('t.created_date')}
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND t.voided = 0#{location_condition}
           GROUP BY MONTHNAME(t.created_date)
         SQL
@@ -461,8 +461,8 @@ module Reports
               AND tr.voided = 0
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['SARS COV-2 Rapid Antigen'], ['NLIMS_TT_0102_MWI'])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value = 'Positive'
@@ -491,8 +491,8 @@ module Reports
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Serum CrAg', 'Cryptococcus Antigen', 'Cryptococcus Antigen Test'], %w[NLIMS_TT_0023_MWI])}
             AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['Blood', 'Venous Whole Blood', 'Serum'], %w[NLIMS_SP_0020_MWI NLIMS_SP_0003_MWI])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value NOT IN ('', '0')
@@ -520,8 +520,8 @@ module Reports
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Serum CrAg', 'Cryptococcus Antigen', 'Cryptococcus Antigen Test'], %w[NLIMS_TT_0023_MWI])}
             AND t.specimen_id IN #{GlobalService.fetch_ids(Specimen, ['Blood', 'Venous Whole Blood', 'Serum'], %w[NLIMS_SP_0020_MWI NLIMS_SP_0003_MWI])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value IS NOT NULL
               AND tr.value = 'Positive'
@@ -552,8 +552,8 @@ module Reports
                   AND tr.voided = 0
           WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB LAM', 'Tuberculosis Lipoarabinomannan'], ['NLIMS_TT_0121_MWI'])}
-                  AND YEAR(t.created_date) = #{year}
-                  AND t.status_id IN (4 , 5)
+                  AND #{year_range('t.created_date')}
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL
@@ -580,8 +580,8 @@ module Reports
                   AND tr.voided = 0
           WHERE
               t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['TB LAM', 'Tuberculosis Lipoarabinomannan'], ['NLIMS_TT_0121_MWI'])}
-                  AND YEAR(t.created_date) = #{year}
-                  AND t.status_id IN (4 , 5)
+                  AND #{year_range('t.created_date')}
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND t.voided = 0#{location_condition}
                   AND tr.value NOT IN ('', '0')
                   AND tr.value IS NOT NULL

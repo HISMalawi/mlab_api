@@ -32,7 +32,7 @@ module Reports
                     INNER JOIN
                 organisms o ON o.id = ds.organism_id
                 WHERE tt.id IN #{GlobalService.fetch_ids(TestType, ['Culture and Sensitivity'], %w[NLIMS_TT_0004_MWI])}
-                AND t.status_id IN (4,5)
+                AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                 AND tr.value NOT IN ('0', '')
                 AND YEAR(t.created_date) =  #{year} AND month(t.created_date) = #{month}#{Reports::LabLocationFilter.condition(lab_location_id)}
                 GROUP BY  organism"

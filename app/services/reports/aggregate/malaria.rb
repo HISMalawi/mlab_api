@@ -38,7 +38,7 @@ module Reports
           WHERE
               t.test_type_id IN #{malaria_test_type_ids}
                   AND DATE(t.created_date) BETWEEN '#{from}' AND '#{to}'
-                  AND t.status_id IN (4 , 5)
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND t.voided = 0#{Reports::LabLocationFilter.condition(lab_location_id)}
                   AND tr.value NOT IN ('' , '0')
                   AND tr.value IS NOT NULL
@@ -76,7 +76,7 @@ module Reports
           WHERE
               t.test_type_id IN #{malaria_test_type_ids}
                   AND t.created_date BETWEEN '#{from.to_date.beginning_of_day}' AND '#{to.to_date.end_of_day}'
-                  AND t.status_id IN (4 , 5)
+                  AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                   AND t.voided = 0#{Reports::LabLocationFilter.condition(lab_location_id)}
                   AND tr.value NOT IN ('' , '0')
                   AND tr.value IS NOT NULL
@@ -116,7 +116,7 @@ module Reports
             WHERE
                 t.test_type_id IN #{malaria_test_type_ids}
                     AND t.created_date BETWEEN '#{from.to_date.beginning_of_day}' AND '#{to.to_date.end_of_day}'
-                    AND t.status_id IN (4 , 5)
+                    AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                     AND t.voided = 0#{Reports::LabLocationFilter.condition(lab_location_id)}
                     AND tr.value NOT IN ('' , '0')
                     AND tr.value IS NOT NULL
@@ -156,7 +156,7 @@ module Reports
             WHERE
                 t.test_type_id IN #{malaria_test_type_ids}
                     AND t.created_date BETWEEN '#{from.to_date.beginning_of_day}' AND '#{to.to_date.end_of_day}'
-                    AND t.status_id IN (4 , 5)
+                    AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
                     AND t.voided = 0#{Reports::LabLocationFilter.condition(lab_location_id)}
                     AND tr.value NOT IN ('' , '0')
                     AND tr.value IS NOT NULL

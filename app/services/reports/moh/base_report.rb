@@ -41,6 +41,74 @@ module Reports
         Reports::LabLocationFilter.condition(lab_location_id, table_alias)
       end
 
+      # Restricts a date column to the report's year. A range can use an index on the column; YEAR(column) = year
+      # cannot, so MySQL had to read every row to apply it.
+      def year_range(column)
+        report_year = Integer(year.to_s, 10)
+        "(#{column} >= '#{report_year}-01-01' AND #{column} < '#{report_year + 1}-01-01')"
+      end
+
+      # The number in a result value, ignoring the flags around it: "7.9 -" and "-7.9" are 7.9. NULL for text
+      # without a number, such as "NaN", which MySQL would otherwise read as 0 when comparing.
+      # The match is cast to CHAR first: MySQL 8.4 drops the fraction when casting REGEXP_SUBSTR straight
+      # to DECIMAL ("7.9" became 7.00).
+      def numeric_value(column = 'tr.value')
+        "CAST(CAST(REGEXP_SUBSTR(#{column}, '[0-9]+([.][0-9]+)?') AS CHAR(20)) AS DECIMAL(10, 2))"
+      end
+
+      # The year's cross-matches of patients with a haemoglobin result matching the comparison: from the same
+      # year when hb_in_year, else from any date.
+      # Starts from the year's cross-matches, a small set found by date, and checks each patient's Hb results,
+      # rather than reading every Hb result ever recorded and walking to the patients' cross-matches.
+      # NO_SEMIJOIN keeps MySQL from flattening the EXISTS into a join that starts from the Hb results again.
+      def patients_transfused_by_hb(hb_comparison, indicator, hb_in_year:)
+        ActiveRecord::Base.connection.execute('SET SESSION group_concat_max_len = 1000000')
+        Report.find_by_sql <<~SQL
+          SELECT
+            MONTHNAME(ot.created_date) AS month,
+            COUNT(DISTINCT ot.id) AS total,
+            '#{indicator}' AS indicator,
+            GROUP_CONCAT(DISTINCT ot.id) AS associated_ids
+          FROM
+              tests ot
+                  INNER JOIN
+              orders oo ON oo.id = ot.order_id
+                  INNER JOIN
+              encounters oe ON oe.id = oo.encounter_id
+          WHERE
+              ot.voided = 0#{location_condition('ot')}
+                  AND ot.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Cross-match'], %w[NLIMS_TT_0030_MWI])}
+                  AND #{year_range('ot.created_date')}
+                  AND ot.status_id IN #{Reports::TestStatusFilter.done_ids}
+                  AND EXISTS (SELECT 1 FROM test_type_indicator_mappings ottim
+                              WHERE ottim.test_types_id = ot.test_type_id
+                                AND ottim.test_indicators_id IN #{GlobalService.fetch_ids(TestIndicator, ['Pack ABO Group'], %w[NLIMS_TI_0127_MWI])})
+                  AND EXISTS (
+                      SELECT /*+ NO_SEMIJOIN() */ 1
+                      FROM
+                          encounters e
+                              INNER JOIN
+                          orders o ON o.encounter_id = e.id
+                              INNER JOIN
+                          tests t ON t.order_id = o.id
+                              INNER JOIN
+                          test_results tr ON tr.test_id = t.id AND tr.voided = 0
+                              INNER JOIN
+                          test_type_indicator_mappings ttim ON ttim.test_types_id = t.test_type_id
+                              AND ttim.test_indicators_id = tr.test_indicator_id
+                      WHERE
+                          e.client_id = oe.client_id
+                              AND t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Haemoglobin', 'FBC', 'Full Blood Count'], %w[NLIMS_TT_0035_MWI NLIMS_TT_0105_MWI])}
+                              AND tr.test_indicator_id IN #{GlobalService.fetch_ids(TestIndicator, ['Haemoglobin'], %w[NLIMS_TT_0105_MWI])}
+                              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
+                              AND t.voided = 0#{" AND #{year_range('t.created_date')}" if hb_in_year}
+                              AND #{numeric_value} #{hb_comparison}
+                              AND tr.value <> ''
+                              AND tr.value IS NOT NULL)
+          GROUP BY MONTHNAME(ot.created_date)
+        SQL
+      end
+
       # Saved reports are kept per lab location so that a location's figures never overwrite the facility totals
       def report_name(name)
         location_id = Reports::LabLocationFilter.normalize(lab_location_id)

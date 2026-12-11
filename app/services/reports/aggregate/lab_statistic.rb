@@ -47,7 +47,7 @@ module Reports
                 departments d ON d.id = tt.department_id
             WHERE
                 DATE(t.created_date) BETWEEN '#{from}' AND '#{to}' #{department}
-                    AND t.status_id IN (4 , 5)
+                    AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
             GROUP BY month , test_type , department;
             "
           )

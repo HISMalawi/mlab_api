@@ -111,8 +111,8 @@ module Reports
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Glucose'], %w[NLIMS_TT_0038_MWI])}
               AND ti.id IN #{GlobalService.fetch_ids(TestIndicator, ['Glucose'], %w[NLIMS_TT_0038_MWI])}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value IS NOT NULL
@@ -180,8 +180,8 @@ module Reports
                  NLIMS_TT_0048_MWI NLIMS_TT_0034_MWI NLIMS_TT_0049_MWI NLIMS_TT_0052_MWI NLIMS_TT_0025_MWI NLIMS_TT_0063_MWI NLIMS_TT_0207_MWI NLIMS_TT_0066_MWI
                  NLIMS_TT_0050_MWI NLIMS_TT_0022_MWI]
             )}
-              AND YEAR(t.created_date) = #{year}
-              AND t.status_id IN (4 , 5)
+              AND #{year_range('t.created_date')}
+              AND t.status_id IN #{Reports::TestStatusFilter.done_ids}
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
               AND tr.value IS NOT NULL
@@ -213,7 +213,7 @@ module Reports
                   AND tr.voided = 0
           WHERE
             t.test_type_id IN #{GlobalService.fetch_ids(TestType, ['Microprotein', 'Microalbumin', 'Haemoglobin A1c', 'HbA1c', 'Cholinesterase'], %w[NLIMS_TT_0069_MWI NLIMS_TT_0068_MWI NLIMS_TT_0067_MWI NLIMS_TT_0070_MWI])}
-              AND YEAR(t.created_date) = #{year}
+              AND #{year_range('t.created_date')}
               AND ts.status_id IN (4 , 5)
               AND t.voided = 0#{location_condition}
               AND tr.value <> ''
